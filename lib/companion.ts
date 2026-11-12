@@ -14,6 +14,9 @@ export type CompanionContext = {
   coins: number;
   points: number;
   streak: number;
+  vip: boolean;
+  tasteGenres: string[];
+  tasteTropes: string[];
   savedIds: string[];
   watchedIds: string[];
 };
@@ -50,7 +53,12 @@ function recommend(context: CompanionContext) {
     .filter((show) => known.has(show.id))
     .map((show) => show.genre);
   const fresh = trending.filter((show) => !context.watchedIds.includes(show.id));
-  const matching = fresh.filter((show) => favoriteGenres.includes(show.genre));
+  const matching = fresh.filter(
+    (show) =>
+      context.tasteGenres.includes(show.genre) ||
+      show.tags.some((tag) => context.tasteTropes.includes(tag)) ||
+      favoriteGenres.includes(show.genre),
+  );
   const picks = [...matching, ...fresh.filter((show) => !matching.includes(show))].slice(0, 3);
   return picks.length > 0 ? picks : trending.slice(0, 3);
 }
@@ -76,7 +84,7 @@ export function reply(input: string, context: CompanionContext): ChatMessage[] {
     return [
       message(
         'companion',
-        `I checked your wallet: you have ${context.coins} coins and ${context.points} points, and I don't see any failed purchases. I also refreshed your unlocks, so anything you paid for should open now.`,
+        `I checked customer ${context.customerId}. You have ${context.coins} coins and ${context.points} points${context.vip ? ', and VIP is active' : ''}. I don't see a failed purchase, so anything already paid for should open. If it still looks locked, the paywall can restore VIP.`,
       ),
       message('companion', "If an episode still looks locked, say \"talk to a human\" and I'll pass it to our support team with all the details."),
     ];
@@ -86,7 +94,7 @@ export function reply(input: string, context: CompanionContext): ChatMessage[] {
     return [
       message(
         'companion',
-        `You have ${context.points} points and a ${context.streak}-day streak. Check in every day in Profile for points (day 7 gives a bonus), comment on episodes, and finish missions. Soon you'll be able to spend points on outfits for me!`,
+        `You have ${context.points} points and a ${context.streak}-day streak. Check in every day on Profile for bonus coins, with extra on day 7. Comments, likes, shares, the taste quiz, and missions earn points.`,
       ),
     ];
   }

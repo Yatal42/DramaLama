@@ -25,12 +25,14 @@ type PlaybackContextValue = {
   ready: boolean;
   entries: Progress[];
   saved: string[];
+  liked: string[];
   getProgress: (seriesId: string) => Progress | undefined;
   markProgress: (seriesId: string, episodeId: string, positionSec: number) => void;
   isSaved: (seriesId: string) => boolean;
   toggleSaved: (seriesId: string) => void;
   isLiked: (episodeId: string) => boolean;
   toggleLiked: (episodeId: string) => void;
+  reset: () => void;
 };
 
 const PlaybackContext = createContext<PlaybackContextValue | null>(null);
@@ -129,19 +131,31 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
 
   const isLiked = useCallback((episodeId: string) => liked.includes(episodeId), [liked]);
 
+  const reset = useCallback(() => {
+    entriesRef.current = [];
+    savedRef.current = [];
+    likedRef.current = [];
+    setEntries([]);
+    setSaved([]);
+    setLiked([]);
+    AsyncStorage.multiRemove([progressKey, savedKey, likedKey]).catch(() => {});
+  }, []);
+
   const value = useMemo(
     () => ({
       ready,
       entries,
       saved,
+      liked,
       getProgress,
       markProgress,
       isSaved,
       toggleSaved,
       isLiked,
       toggleLiked,
+      reset,
     }),
-    [ready, entries, saved, getProgress, markProgress, isSaved, toggleSaved, isLiked, toggleLiked],
+    [ready, entries, saved, liked, getProgress, markProgress, isSaved, toggleSaved, isLiked, toggleLiked, reset],
   );
 
   return <PlaybackContext.Provider value={value}>{children}</PlaybackContext.Provider>;

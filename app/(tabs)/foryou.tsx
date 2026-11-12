@@ -7,15 +7,20 @@ import { EpisodeSheet } from '@/components/EpisodeSheet';
 import { Icon } from '@/components/Icon';
 import { ShortPage } from '@/components/ShortPlayer';
 import { colors } from '@/constants/theme';
-import { trending, type Series } from '@/data/catalog';
+import { useWallet } from '@/context/Wallet';
+import { hideMature, trending, type Series } from '@/data/catalog';
 import { openEpisode } from '@/lib/nav';
 
 export default function ForYouScreen() {
   const insets = useSafeAreaInsets();
+  const wallet = useWallet();
+  const feed = hideMature(trending, wallet.matureFilter);
   const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [focused, setFocused] = useState(true);
+  const [muted, setMuted] = useState(false);
   const [sheetShow, setSheetShow] = useState<Series | null>(null);
+  const safeIndex = Math.min(index, Math.max(feed.length - 1, 0));
 
   useFocusEffect(
     useCallback(() => {
@@ -28,8 +33,8 @@ export default function ForYouScreen() {
     <View style={styles.screen} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
       {height > 0 ? (
         <FlatList
-          data={trending}
-          extraData={`${index}-${focused}-${sheetShow?.id}`}
+          data={feed}
+          extraData={`${safeIndex}-${focused}-${sheetShow?.id}-${muted}-${wallet.captions}`}
           keyExtractor={(item) => item.id}
           pagingEnabled
           showsVerticalScrollIndicator={false}
@@ -39,15 +44,17 @@ export default function ForYouScreen() {
           maxToRenderPerBatch={2}
           getItemLayout={(_, itemIndex) => ({ length: height, offset: height * itemIndex, index: itemIndex })}
           onMomentumScrollEnd={(event) =>
-            setIndex(Math.round(event.nativeEvent.contentOffset.y / height))
+            setIndex(Math.min(feed.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.y / height))))
           }
           renderItem={({ item, index: itemIndex }) => (
             <ShortPage
               show={item}
               episode={item.episodes[0]}
               height={height}
-              near={Math.abs(itemIndex - index) <= 1}
-              active={focused && !sheetShow && itemIndex === index}
+              near={Math.abs(itemIndex - safeIndex) <= 1}
+              active={focused && !sheetShow && itemIndex === safeIndex}
+              muted={muted}
+              captions={wallet.captions}
               loop
               onEpisodes={() => setSheetShow(item)}
               info={<FeedInfo show={item} />}
@@ -56,8 +63,14 @@ export default function ForYouScreen() {
         />
       ) : null}
 
-      <View pointerEvents="none" style={[styles.top, { paddingTop: insets.top + 8 }]}>
+      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
+        <Pressable onPress={() => setMuted((value) => !value)} style={styles.topButton}>
+          <Icon name={muted ? 'mute' : 'volume'} size={18} color={colors.text} />
+        </Pressable>
         <Text style={styles.topTitle}>For You</Text>
+        <Pressable onPress={() => wallet.setPref({ captions: !wallet.captions })} style={styles.topButton}>
+          <Icon name="captions" size={18} color={wallet.captions ? colors.accent : colors.text} />
+        </Pressable>
       </View>
 
       {sheetShow ? (
@@ -109,7 +122,18 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+  topButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topTitle: {
     color: colors.text,

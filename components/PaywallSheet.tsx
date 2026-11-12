@@ -1,0 +1,331 @@
+import { router } from 'expo-router';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/Icon';
+import { colors } from '@/constants/theme';
+import { useWallet } from '@/context/Wallet';
+import type { Episode, Series } from '@/data/catalog';
+import { coinPacks, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
+
+type PaywallSheetProps = {
+  show: Series;
+  episode: Episode;
+  visible: boolean;
+  onClose: () => void;
+  onUnlocked: () => void;
+};
+
+export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: PaywallSheetProps) {
+  const insets = useSafeAreaInsets();
+  const wallet = useWallet();
+  const [error, setError] = useState('');
+  const [adSeconds, setAdSeconds] = useState<number | null>(null);
+  const [open, setOpen] = useState(visible);
+  if (visible !== open) {
+    setOpen(visible);
+    if (visible) {
+      setError('');
+      setAdSeconds(null);
+    }
+  }
+
+  const finishAd = useEffectEvent(() => {
+    wallet.unlockWithAd(episode.id, `${show.title} · Ep. ${episode.number} · ad`);
+    onUnlocked();
+  });
+
+  useEffect(() => {
+    if (adSeconds === null) return;
+    const handle = setTimeout(() => {
+      if (adSeconds <= 1) {
+        finishAd();
+        setAdSeconds(null);
+      } else {
+        setAdSeconds(adSeconds - 1);
+      }
+    }, 1000);
+    return () => clearTimeout(handle);
+  }, [adSeconds]);
+
+  function unlockCoins() {
+    const result = wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`);
+    if (!result.ok) {
+      setError(`You need ${show.coinPrice - wallet.coins} more coins.`);
+      return;
+    }
+    onUnlocked();
+  }
+
+  function buy(product: Product, thenUnlock: boolean) {
+    Alert.alert(
+      product.title,
+      `${product.price}\n\nThis demo grants it on this device. The live app charges through the App Store or Google Play, and the balance updates after the receipt is checked.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          onPress: () => {
+            const bought = wallet.purchase(product.id);
+            if (!bought.ok) {
+              setError(bought.message);
+              return;
+            }
+            if (product.kind === 'vip') {
+              onUnlocked();
+              return;
+            }
+            if (!thenUnlock) return;
+            const unlocked = wallet.unlockWithCoins(
+              episode.id,
+              show.coinPrice,
+              `${show.title} · Ep. ${episode.number}`,
+            );
+            if (unlocked.ok) onUnlocked();
+            else setError('Coins added. You still need a few more for this episode.');
+          },
+        },
+      ],
+    );
+  }
+
+  const short = wallet.coins < show.coinPrice;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={styles.root}>
+        <Pressable style={styles.backdrop} onPress={adSeconds === null ? onClose : undefined} />
+        <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+          <View style={styles.handle} />
+          {adSeconds !== null ? (
+            <View style={styles.ad}>
+              <Text style={styles.adLabel}>Advertisement</Text>
+              <Text style={styles.adTitle}>A short sponsored break</Text>
+              <Text style={styles.adBody}>Keep watching to unlock this episode. {Math.max(adSeconds, 1)}s left.</Text>
+            </View>
+          ) : (
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.titleRow}>
+                <Icon name="lock" size={18} color={colors.gold} />
+                <Text style={styles.title}>Episode {episode.number} is locked</Text>
+              </View>
+              <Text style={styles.subtitle}>
+                {show.freeEpisodeCount} episodes are free. This one is {show.coinPrice} coins. You have {wallet.coins}.
+              </Text>
+              {error ? <Text style={styles.error}>{error}</Text> : null}
+
+              <Pressable
+                onPress={unlockCoins}
+                style={({ pressed }) => [styles.primary, short && styles.primaryMuted, pressed && styles.pressed]}>
+                <Text style={styles.primaryText}>
+                  {short ? `Need ${show.coinPrice} coins` : `Unlock with ${show.coinPrice} coins`}
+                </Text>
+              </Pressable>
+
+              {short ? (
+                <View style={styles.block}>
+                  <Text style={styles.blockTitle}>
+                    Coin packs{wallet.firstPurchaseDone ? '' : ` · first purchase adds ${firstPurchaseBonus} bonus coins`}
+                  </Text>
+                  {coinPacks.slice(0, 2).map((pack) => (
+                    <Pressable key={pack.id} onPress={() => buy(pack, true)} style={styles.row}>
+                      <Text style={styles.rowTitle}>{pack.title}</Text>
+                      <Text style={styles.rowPrice}>{pack.price}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>VIP unlocks every episode</Text>
+                {vipPlans.map((plan) => (
+                  <Pressable key={plan.id} onPress={() => buy(plan, false)} style={styles.row}>
+                    <View>
+                      <Text style={styles.rowTitle}>{plan.title}</Text>
+                      {plan.bonus ? <Text style={styles.rowBonus}>{plan.bonus}</Text> : null}
+                    </View>
+                    <Text style={styles.rowPrice}>{plan.price}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <Pressable onPress={() => setAdSeconds(3)} style={styles.secondary}>
+                <Text style={styles.secondaryText}>Watch an ad</Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => wallet.setPref({ autoUnlock: !wallet.autoUnlock })}
+                style={styles.auto}>
+                <Icon name={wallet.autoUnlock ? 'check' : 'coin'} size={16} color={colors.gold} />
+                <Text style={styles.autoText}>
+                  {wallet.autoUnlock ? 'Auto-unlock is on' : 'Auto-unlock the next episode with coins'}
+                </Text>
+              </Pressable>
+              <Pressable onPress={() => { onClose(); router.push('/store'); }}>
+                <Text style={styles.store}>Open the store</Text>
+              </Pressable>
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  sheet: {
+    backgroundColor: colors.bgRaised,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    maxHeight: '82%',
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.line,
+    marginBottom: 14,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  error: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 10,
+  },
+  primary: {
+    marginTop: 16,
+    backgroundColor: colors.accent,
+    borderRadius: 999,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  primaryMuted: {
+    backgroundColor: colors.card,
+  },
+  primaryText: {
+    color: colors.onAccent,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  block: {
+    marginTop: 16,
+  },
+  blockTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 8,
+  },
+  rowTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  rowBonus: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  rowPrice: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  secondary: {
+    marginTop: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  secondaryText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  auto: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 14,
+  },
+  autoText: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: '700',
+    flex: 1,
+  },
+  store: {
+    color: colors.accent,
+    fontSize: 14,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginTop: 14,
+    marginBottom: 6,
+  },
+  ad: {
+    paddingVertical: 28,
+    alignItems: 'center',
+    gap: 8,
+  },
+  adLabel: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  adTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  adBody: {
+    color: colors.muted,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+});

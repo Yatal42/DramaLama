@@ -15,7 +15,8 @@ import { CategoryTile } from '@/components/CategoryTile';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, spacing } from '@/constants/theme';
-import { allGenres, categories, popularSearches, searchSeries, type Series } from '@/data/catalog';
+import { useWallet } from '@/context/Wallet';
+import { allGenres, categories, hideMature, popularSearches, searchSeries, seriesList, tagsIn, type Series } from '@/data/catalog';
 import { openSeries } from '@/lib/nav';
 import { formatCount, resultCount } from '@/lib/time';
 import { useRecentSearches } from '@/lib/useRecentSearches';
@@ -23,24 +24,48 @@ import { useRecentSearches } from '@/lib/useRecentSearches';
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ q?: string }>();
+  const wallet = useWallet();
   const [query, setQuery] = useState(() => params.q ?? '');
   const [genre, setGenre] = useState(allGenres);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [width, setWidth] = useState(0);
   const { recent, addRecent, removeRecent, clearRecent } = useRecentSearches();
-  const results = useMemo(() => searchSeries(query), [query]);
+  const results = useMemo(
+    () =>
+      hideMature(
+        searchSeries(
+          query,
+          wallet.personalization
+            ? { genres: wallet.taste.genres, tropes: wallet.taste.tropes }
+            : undefined,
+        ),
+        wallet.matureFilter,
+      ),
+    [query, wallet.matureFilter, wallet.personalization, wallet.taste.genres, wallet.taste.tropes],
+  );
   const resultGenres = useMemo(
     () => [allGenres, ...Array.from(new Set(results.map((item) => item.genre)))],
     [results],
   );
   const activeGenre = resultGenres.includes(genre) ? genre : allGenres;
-  const filtered =
+  const tagOptions = useMemo(() => tagsIn(results), [results]);
+  const genreFiltered =
     activeGenre === allGenres ? results : results.filter((item) => item.genre === activeGenre);
+  const filtered =
+    selectedTags.length === 0
+      ? genreFiltered
+      : genreFiltered.filter((item) => selectedTags.every((tag) => item.tags.includes(tag)));
+  const because = hideMature(
+    seriesList.filter((item) => wallet.personalization && wallet.taste.genres.includes(item.genre)),
+    wallet.matureFilter,
+  ).slice(0, 6);
   const tileWidth = width > 0 ? (width - spacing.screen * 2 - spacing.gap) / 2 : 0;
   const searching = query.trim().length > 0;
 
   function runSearch(value: string) {
     setQuery(value);
     setGenre(allGenres);
+    setSelectedTags([]);
     addRecent(value);
     Keyboard.dismiss();
   }
@@ -57,7 +82,10 @@ export default function SearchScreen() {
           <Icon name="search" size={18} color={colors.muted} />
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(value) => {
+              setQuery(value);
+              setSelectedTags([]);
+            }}
             onSubmitEditing={() => runSearch(query)}
             placeholder="Search series, genres, or tropes"
             placeholderTextColor={colors.faint}
@@ -102,6 +130,30 @@ export default function SearchScreen() {
                       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
                         {item}
                       </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            ) : null}
+            {tagOptions.length > 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
+                {selectedTags.length > 0 ? (
+                  <Pressable onPress={() => setSelectedTags([])} style={styles.chip}>
+                    <Text style={styles.chipText}>Clear</Text>
+                  </Pressable>
+                ) : null}
+                {tagOptions.map((tag) => {
+                  const selected = selectedTags.includes(tag);
+                  return (
+                    <Pressable
+                      key={tag}
+                      onPress={() =>
+                        setSelectedTags((current) =>
+                          current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag],
+                        )
+                      }
+                      style={[styles.chip, selected && styles.chipSelected]}>
+                      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{tag}</Text>
                     </Pressable>
                   );
                 })}
@@ -172,6 +224,17 @@ export default function SearchScreen() {
                 ))}
               </View>
             </View>
+
+            {because.length > 0 ? (
+              <View style={styles.block}>
+                <View style={styles.blockHeader}>
+                  <Text style={styles.blockTitle}>Because you like {wallet.taste.genres[0]}</Text>
+                </View>
+                {because.map((show) => (
+                  <ResultRow key={show.id} show={show} onPress={() => openSeries(show.id)} />
+                ))}
+              </View>
+            ) : null}
 
             <View style={styles.block}>
               <View style={styles.blockHeader}>

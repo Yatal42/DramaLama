@@ -33,7 +33,7 @@ export default function CompanionScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'support' ? 'support' : 'chat';
-  const { customerId, coins, points, streak } = useWallet();
+  const { customerId, coins, points, streak, vipActive, taste } = useWallet();
   const { saved, entries } = usePlayback();
   const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting(mode)]);
   const [draft, setDraft] = useState('');
@@ -57,6 +57,9 @@ export default function CompanionScreen() {
       coins,
       points,
       streak,
+      vip: vipActive,
+      tasteGenres: taste.genres,
+      tasteTropes: taste.tropes,
       savedIds: saved,
       watchedIds: entries.map((entry) => entry.seriesId),
     });

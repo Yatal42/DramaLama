@@ -1,10 +1,12 @@
 export type Comment = {
   id: string;
   author: string;
+  authorId: string;
   text: string;
   minutesAgo: number;
   likes: number;
   mine?: boolean;
+  parentId?: string;
 };
 
 const authors = ['Maya R.', 'jess_watches', 'Lior', 'Danielle K.', 'binge_queen', 'Noa', 'Sam T.', 'Rachel'];
@@ -37,9 +39,11 @@ function hash(value: string) {
 export function seedComments(episodeId: string): Comment[] {
   return Array.from({ length: 6 }, (_, index) => {
     const pick = hash(`${episodeId}#${index}`);
+    const author = authors[pick % authors.length];
     return {
       id: `${episodeId}-seed-${index}`,
-      author: authors[pick % authors.length],
+      author,
+      authorId: author.toLowerCase().replace(/[^a-z0-9]+/g, ''),
       text: lines[(pick >>> 3) % lines.length],
       minutesAgo: 5 + ((pick >>> 5) % 600),
       likes: (pick >>> 2) % 900,
@@ -49,6 +53,10 @@ export function seedComments(episodeId: string): Comment[] {
 
 export function commentCount(episodeId: string) {
   return 120 + (hash(episodeId) % 4800);
+}
+
+export function totalComments(episodeId: string, extra?: { added: number; hidden: number }) {
+  return Math.max(0, commentCount(episodeId) + (extra?.added ?? 0) - (extra?.hidden ?? 0));
 }
 
 export function hasProfanity(text: string) {

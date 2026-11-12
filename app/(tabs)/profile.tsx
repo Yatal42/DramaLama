@@ -1,33 +1,27 @@
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CompanionButton } from '@/components/CompanionButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
-import { checkInPoints, streakBonusPoints, useWallet } from '@/context/Wallet';
-
-function comingSoon(title: string) {
-  Alert.alert(title, 'This screen is part of the next build.');
-}
+import { checkInCoins, streakBonusCoins, useWallet } from '@/context/Wallet';
+import { buildMissions } from '@/lib/missions';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
   const { entries } = usePlayback();
   const [reward, setReward] = useState('');
-
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
-  const seriesToday = entries.filter((entry) => entry.updatedAt >= startOfDay.getTime()).length;
-
-  const missions = [
-    { title: 'Check in today', reward: checkInPoints, progress: wallet.checkedInToday ? 1 : 0, goal: 1 },
-    { title: 'Comment on an episode', reward: 15, progress: Math.min(wallet.commentsToday, 1), goal: 1 },
-    { title: 'Watch 2 different series today', reward: 20, progress: Math.min(seriesToday, 2), goal: 2 },
-  ];
+  const [copied, setCopied] = useState(false);
+  const missions = buildMissions({
+    checkedInToday: wallet.checkedInToday,
+    commentsToday: wallet.commentsToday,
+    entries,
+  });
 
   const dayInWeek = wallet.streak === 0 ? 0 : ((wallet.streak - 1) % 7) + 1;
 
@@ -37,29 +31,36 @@ export default function ProfileScreen() {
         <Text style={styles.title}>Profile</Text>
 
         <View style={styles.userCard}>
-          <View style={styles.avatar}>
-            <Icon name="profile" size={40} color={colors.muted} />
+          <View style={[styles.avatar, { backgroundColor: wallet.avatarColor }]}>
+            <Text style={styles.avatarLetter}>{wallet.displayName[0]?.toUpperCase() || 'G'}</Text>
           </View>
           <View style={styles.userCopy}>
-            <Text style={styles.userName}>Guest viewer</Text>
-            <Text style={styles.customerLabel}>Customer ID · hold to copy</Text>
-            <Text selectable style={styles.customerId}>
-              {wallet.customerId}
-            </Text>
+            <Text style={styles.userName}>{wallet.displayName}</Text>
+            <Text style={styles.customerLabel}>Customer ID {copied ? '· copied' : ''}</Text>
+            <View style={styles.idRow}>
+              <Text selectable style={styles.customerId}>
+                {wallet.customerId}
+              </Text>
+              <Pressable
+                hitSlop={8}
+                onPress={() => {
+                  Clipboard.setStringAsync(wallet.customerId).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1600);
+                  });
+                }}>
+                <Icon name="copy" size={16} color={colors.muted} />
+              </Pressable>
+            </View>
           </View>
           <Pressable
-            onPress={() =>
-              Alert.alert(
-                'Create an account',
-                'Sign in with Apple, Google, or email to keep your coins, points, and progress on every device.',
-              )
-            }
+            onPress={() => router.push('/account')}
             style={({ pressed }) => [styles.signIn, pressed && styles.pressed]}>
-            <Text style={styles.signInText}>Sign in</Text>
+            <Text style={styles.signInText}>{wallet.isGuest ? 'Sign in' : 'Account'}</Text>
           </Pressable>
         </View>
 
-        <View style={styles.wallet}>
+        <Pressable onPress={() => router.push('/wallet')} style={styles.wallet}>
           <View style={styles.walletHeader}>
             <Text style={styles.cardTitle}>My wallet</Text>
             <Pressable onPress={() => router.push('/store')} hitSlop={8} style={styles.storeLink}>
@@ -70,9 +71,14 @@ export default function ProfileScreen() {
           <View style={styles.balances}>
             <Balance icon="coin" color={colors.gold} value={String(wallet.coins)} label="Coins" />
             <Balance icon="points" color={colors.accent} value={String(wallet.points)} label="Points" />
-            <Balance icon="crown" color={colors.muted} value="Free" label="VIP status" />
+            <Balance
+              icon="crown"
+              color={wallet.vipActive ? colors.gold : colors.muted}
+              value={wallet.vipActive ? 'VIP' : 'Free'}
+              label={wallet.vipActive ? `Renews ${wallet.vipRenews}` : 'VIP status'}
+            />
           </View>
-        </View>
+        </Pressable>
 
         <View style={styles.card}>
           <View style={styles.walletHeader}>
@@ -95,7 +101,7 @@ export default function ProfileScreen() {
                       <Icon name={day === 7 ? 'gift' : 'points'} size={14} color={day === 7 ? colors.gold : colors.faint} />
                     )}
                   </View>
-                  <Text style={styles.dayLabel}>+{day === 7 ? checkInPoints + streakBonusPoints : checkInPoints}</Text>
+                  <Text style={styles.dayLabel}>+{day === 7 ? checkInCoins + streakBonusCoins : checkInCoins}</Text>
                 </View>
               );
             })}
@@ -104,7 +110,7 @@ export default function ProfileScreen() {
             disabled={wallet.checkedInToday}
             onPress={() => {
               const earned = wallet.checkIn();
-              if (earned > 0) setReward(`+${earned} points! Come back tomorrow to keep your streak.`);
+              if (earned > 0) setReward(`+${earned} coins. Come back tomorrow to keep your streak.`);
             }}
             style={({ pressed }) => [
               styles.checkIn,
@@ -112,7 +118,7 @@ export default function ProfileScreen() {
               pressed && styles.pressed,
             ]}>
             <Text style={styles.checkInText}>
-              {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInPoints} points`}
+              {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInCoins} coins`}
             </Text>
           </Pressable>
           {reward ? <Text style={styles.reward}>{reward}</Text> : null}
@@ -143,16 +149,10 @@ export default function ProfileScreen() {
 
         <View style={styles.menu}>
           <MenuRow icon="store" label="Store" detail="Coins, VIP, points" onPress={() => router.push('/store')} />
-          <MenuRow icon="preferences" label="My preferences" detail="Genres and tropes you love" onPress={() => comingSoon('My preferences')} />
-          <MenuRow icon="edit" label="Edit details" detail="Name, email, photo" onPress={() => comingSoon('Edit details')} />
-          <MenuRow icon="settings" label="Settings" detail="Notifications, auto-unlock, privacy" onPress={() => comingSoon('Settings')} />
-          <MenuRow
-            icon="support"
-            label="Support"
-            detail="Chat with Lama or reach a human"
-            onPress={() => router.push({ pathname: '/companion', params: { mode: 'support' } })}
-            last
-          />
+          <MenuRow icon="preferences" label="My preferences" detail="Genres and tropes you love" onPress={() => router.push('/preferences')} />
+          <MenuRow icon="edit" label="Edit details" detail="Name, email, photo" onPress={() => router.push('/account')} />
+          <MenuRow icon="settings" label="Settings" detail="Notifications, auto-unlock, privacy" onPress={() => router.push('/settings')} />
+          <MenuRow icon="support" label="Support" detail="Chat with Lama, FAQ, and policies" onPress={() => router.push('/support')} last />
         </View>
       </ScrollView>
       <CompanionButton />
@@ -217,9 +217,18 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  avatarLetter: {
+    color: colors.onAccent,
+    fontSize: 24,
+    fontWeight: '900',
+  },
+  idRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   userCopy: {
     flex: 1,

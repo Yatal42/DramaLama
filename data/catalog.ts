@@ -22,19 +22,26 @@ export type Series = {
   rating: number;
   accent: string;
   episodes: Episode[];
+  freeEpisodeCount: number;
+  coinPrice: number;
+  mature?: boolean;
 };
 
 const clips = ['https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'];
 
-type SeriesInput = Omit<Series, 'episodes' | 'poster'> & {
+type SeriesInput = Omit<Series, 'episodes' | 'poster' | 'freeEpisodeCount' | 'coinPrice'> & {
   episodeCount: number;
   episodeTitles: string[];
+  freeEpisodeCount?: number;
+  coinPrice?: number;
 };
 
 function build(input: SeriesInput, order: number): Series {
-  const { episodeCount, episodeTitles, ...rest } = input;
+  const { episodeCount, episodeTitles, freeEpisodeCount, coinPrice, ...rest } = input;
   return {
     ...rest,
+    freeEpisodeCount: freeEpisodeCount ?? 5,
+    coinPrice: coinPrice ?? 20,
     poster: `https://picsum.photos/seed/dramashorts-${input.id}/600/900`,
     episodes: Array.from({ length: episodeCount }, (_, index) => {
       const number = index + 1;
@@ -137,6 +144,7 @@ const inputs: SeriesInput[] = [
       'Michelle broadcasts alone after midnight. On the third night, a caller describes her street in real time. She can hang up, or keep the microphone on.',
     genre: 'Thriller',
     tags: ['Late night', 'Radio', 'Psychological'],
+    mature: true,
     views: 9_800_000,
     likes: 341_000,
     rating: 8.7,
@@ -234,7 +242,7 @@ const genreCategories: Category[] = genres.slice(1).map((genre) => {
 const collectionCategories: Category[] = [
   {
     id: 'hot',
-    name: 'Hot right now',
+    name: 'Hot now',
     description: "What everyone's watching this week",
     kind: 'collection',
     accent: '#E0115A',
@@ -250,7 +258,7 @@ const collectionCategories: Category[] = [
   },
   {
     id: 'binge',
-    name: 'One-night binge',
+    name: 'One-evening binge',
     description: 'Up to 24 episodes, done in one evening',
     kind: 'collection',
     accent: '#2F6B5E',
@@ -258,7 +266,7 @@ const collectionCategories: Category[] = [
   },
   {
     id: 'saga',
-    name: 'Epic sagas',
+    name: 'Long sagas',
     description: "45+ episodes for when you don't want it to end",
     kind: 'collection',
     accent: '#9C5A2E',
@@ -297,7 +305,50 @@ const searchIndex = seriesList.map((show) => ({
   text: normalize(`${show.tagline} ${show.synopsis}`),
 }));
 
-export function searchSeries(query: string) {
+export type SearchBoost = {
+  genres: string[];
+  tropes: string[];
+};
+
+function wordsOf(value: string) {
+  return value.split(' ').filter((word) => word.length >= 4);
+}
+
+function oneEditAway(left: string, right: string) {
+  if (left === right) return true;
+  if (Math.abs(left.length - right.length) > 1) return false;
+  if (left.length === right.length) {
+    let diffs = 0;
+    for (let index = 0; index < left.length; index += 1) {
+      if (left[index] !== right[index]) diffs += 1;
+      if (diffs > 1) return false;
+    }
+    return diffs === 1;
+  }
+  const [shorter, longer] = left.length < right.length ? [left, right] : [right, left];
+  let shortIndex = 0;
+  let longIndex = 0;
+  let skips = 0;
+  while (shortIndex < shorter.length && longIndex < longer.length) {
+    if (shorter[shortIndex] === longer[longIndex]) {
+      shortIndex += 1;
+      longIndex += 1;
+    } else {
+      skips += 1;
+      longIndex += 1;
+      if (skips > 1) return false;
+    }
+  }
+  return true;
+}
+
+function typoScore(entry: (typeof searchIndex)[number], term: string) {
+  if (term.length < 4) return 0;
+  const words = [...wordsOf(entry.title), ...entry.tags.flatMap(wordsOf), ...wordsOf(entry.genre)];
+  return words.some((word) => oneEditAway(word, term)) ? 20 : 0;
+}
+
+export function searchSeries(query: string, boost?: SearchBoost) {
   const terms = normalize(query).split(' ').filter(Boolean);
   if (terms.length === 0) return [];
   const results: { show: Series; score: number }[] = [];
@@ -311,17 +362,40 @@ export function searchSeries(query: string) {
       else if (entry.tags.some((tag) => tag.includes(term))) termScore = 50;
       else if (entry.genre.includes(term)) termScore = 40;
       else if (entry.text.includes(term)) termScore = 15;
+      else termScore = typoScore(entry, term);
       if (termScore === 0) {
         matchedAll = false;
         break;
       }
       score += termScore;
     }
-    if (matchedAll) results.push({ show: entry.show, score });
+    if (!matchedAll) continue;
+    if (boost?.genres.includes(entry.show.genre)) score += 8;
+    if (
+      boost &&
+      entry.show.tags.some((tag) =>
+        boost.tropes.some((trope) => {
+          const needle = normalize(trope);
+          const hay = normalize(tag);
+          return needle.length > 0 && (hay === needle || hay.includes(needle));
+        }),
+      )
+    ) {
+      score += 6;
+    }
+    results.push({ show: entry.show, score });
   }
   return results
     .sort((a, b) => b.score - a.score || b.show.views - a.show.views)
     .map((item) => item.show);
+}
+
+export function tagsIn(list: Series[]) {
+  return Array.from(new Set(list.flatMap((item) => item.tags))).sort((a, b) => a.localeCompare(b));
+}
+
+export function hideMature(list: Series[], enabled: boolean) {
+  return enabled ? list.filter((item) => !item.mature) : list;
 }
 
 export function nextEpisode(seriesId: string, episodeId: string) {

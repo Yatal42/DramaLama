@@ -17,6 +17,7 @@ import { Icon } from '@/components/Icon';
 import { BadgeTag, Poster } from '@/components/Poster';
 import { colors, gradients, spacing } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
+import { useWallet } from '@/context/Wallet';
 import {
   allGenres,
   categories,
@@ -24,22 +25,54 @@ import {
   fresh,
   genres,
   getSeries,
+  hideMature,
   seriesList,
   trending,
   type Series,
 } from '@/data/catalog';
+import { recommendedSeries, seriesIdFromEpisode } from '@/lib/recommend';
 import { openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { formatCount } from '@/lib/time';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { entries } = usePlayback();
+  const { entries, liked } = usePlayback();
+  const wallet = useWallet();
   const [frameWidth, setFrameWidth] = useState(() => Math.min(width, 480));
   const [genre, setGenre] = useState(allGenres);
+  const visibleCatalog = useMemo(
+    () => hideMature(seriesList, wallet.matureFilter),
+    [wallet.matureFilter],
+  );
   const shows = useMemo(
-    () => (genre === allGenres ? seriesList : seriesList.filter((item) => item.genre === genre)),
-    [genre],
+    () => (genre === allGenres ? visibleCatalog : visibleCatalog.filter((item) => item.genre === genre)),
+    [genre, visibleCatalog],
+  );
+  const finishedIds = useMemo(() => {
+    const ids = new Set(
+      wallet.finishedEpisodes.flatMap((episodeId) => {
+        const seriesId = seriesIdFromEpisode(episodeId);
+        return seriesId ? [seriesId] : [];
+      }),
+    );
+    for (const entry of entries) {
+      const show = getSeries(entry.seriesId);
+      const last = show?.episodes[show.episodes.length - 1];
+      if (last && last.id === entry.episodeId) ids.add(entry.seriesId);
+    }
+    return [...ids];
+  }, [entries, wallet.finishedEpisodes]);
+  const recommended = useMemo(
+    () =>
+      recommendedSeries({
+        taste: wallet.taste,
+        personalization: wallet.personalization,
+        hideMatureContent: wallet.matureFilter,
+        finishedIds,
+        likedEpisodeIds: liked,
+      }),
+    [finishedIds, liked, wallet.matureFilter, wallet.personalization, wallet.taste],
   );
   const continuing = entries.flatMap((entry) => {
     const show = getSeries(entry.seriesId);
@@ -107,9 +140,31 @@ export default function HomeScreen() {
           </Section>
         ) : null}
 
+        {recommended.length > 0 ? (
+          <Section title="Recommended for you" icon="sparkles">
+            <Row
+              data={recommended}
+              keyOf={(item) => item.id}
+              renderItem={(show) => (
+                <Pressable
+                  onPress={() => openSeries(show.id)}
+                  style={({ pressed }) => [styles.wideCard, pressed && styles.pressed]}>
+                  <Poster show={show} style={styles.widePoster} />
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {show.title}
+                  </Text>
+                  <Text style={styles.cardMeta} numberOfLines={1}>
+                    {show.tagline}
+                  </Text>
+                </Pressable>
+              )}
+            />
+          </Section>
+        ) : null}
+
         <Section title="Trending now" icon="flame">
           <Row
-            data={trending.slice(0, 10)}
+            data={hideMature(trending, wallet.matureFilter).slice(0, 10)}
             keyOf={(item) => item.id}
             renderItem={(show, index) => (
               <Pressable
@@ -130,7 +185,7 @@ export default function HomeScreen() {
 
         <Section title="New & exclusive" icon="sparkles">
           <Row
-            data={fresh}
+            data={hideMature(fresh, wallet.matureFilter)}
             keyOf={(item) => item.id}
             renderItem={(show) => (
               <Pressable
@@ -200,6 +255,8 @@ export default function HomeScreen() {
 }
 
 function HeroCarousel({ width }: { width: number }) {
+  const { matureFilter } = useWallet();
+  const slides = hideMature(featured, matureFilter);
   const { getProgress, isSaved, toggleSaved } = usePlayback();
   const listRef = useRef<FlatList<Series>>(null);
   const [index, setIndex] = useState(0);
@@ -207,20 +264,22 @@ function HeroCarousel({ width }: { width: number }) {
   const cardHeight = Math.min(520, (width - spacing.screen * 2) * 1.25);
 
   useEffect(() => {
-    if (dragging) return;
+    if (dragging || slides.length === 0) return;
     const handle = setTimeout(() => {
-      const next = (index + 1) % featured.length;
+      const next = (index + 1) % slides.length;
       listRef.current?.scrollToOffset({ offset: next * width, animated: true });
       setIndex(next);
     }, 5000);
     return () => clearTimeout(handle);
-  }, [dragging, index, width]);
+  }, [dragging, index, slides.length, width]);
+
+  if (slides.length === 0) return null;
 
   return (
     <View style={styles.hero}>
       <FlatList
         ref={listRef}
-        data={featured}
+        data={slides}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}

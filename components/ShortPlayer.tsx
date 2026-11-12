@@ -4,12 +4,14 @@ import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'rea
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRail } from '@/components/ActionRail';
-import { CommentSheet, totalComments } from '@/components/CommentSheet';
+import { CommentSheet } from '@/components/CommentSheet';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, gradients } from '@/constants/theme';
+import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import type { Episode, Series } from '@/data/catalog';
+import { totalComments } from '@/data/comments';
 
 type ShortPageProps = {
   show: Series;
@@ -22,13 +24,16 @@ type ShortPageProps = {
   playbackRate?: number;
   trackProgress?: boolean;
   bottomInset?: number;
+  locked?: boolean;
+  muted?: boolean;
+  captions?: boolean;
   info: ReactNode;
   onEpisodes: () => void;
   onEnded?: () => void;
 };
 
 export function ShortPage(props: ShortPageProps) {
-  if (!props.near) {
+  if (!props.near || props.locked) {
     return (
       <View style={[styles.page, { height: props.height }]}>
         <Poster show={props.show} radius={0} showBadge={false} showMeta={false} style={styles.fill} />
@@ -48,11 +53,15 @@ function ShortPlayer({
   playbackRate = 1,
   trackProgress = false,
   bottomInset = 0,
+  muted = false,
+  captions = false,
   info,
   onEpisodes,
   onEnded,
 }: ShortPageProps) {
   const { markProgress } = usePlayback();
+  const community = useCommunity();
+  const commentTotal = totalComments(episode.id, community.count(episode.id));
   const player = useVideoPlayer(episode.videoUrl, (instance) => {
     instance.timeUpdateEventInterval = 0.25;
     instance.loop = loop;
@@ -66,7 +75,6 @@ function ShortPlayer({
   const [trackWidth, setTrackWidth] = useState(1);
   const [wasActive, setWasActive] = useState(active);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentTotal, setCommentTotal] = useState(() => totalComments(episode.id));
   const startedRef = useRef(false);
   const handleEnded = useEffectEvent(() => onEnded?.());
 
@@ -94,6 +102,10 @@ function ShortPlayer({
   useEffect(() => {
     setRate(player, playbackRate);
   }, [player, playbackRate]);
+
+  useEffect(() => {
+    setMuted(player, muted);
+  }, [player, muted]);
 
   useEffect(() => {
     if (active) {
@@ -189,6 +201,11 @@ function ShortPlayer({
             onComments={() => setCommentsOpen(true)}
           />
         </View>
+        {captions ? (
+          <View style={styles.caption}>
+            <Text style={styles.captionText}>{episode.title}</Text>
+          </View>
+        ) : null}
         <Pressable
           onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
           onPress={(event) => {
@@ -206,12 +223,7 @@ function ShortPlayer({
         </Pressable>
       </View>
 
-      <CommentSheet
-        episode={episode}
-        visible={commentsOpen}
-        onClose={() => setCommentsOpen(false)}
-        onPosted={() => setCommentTotal(totalComments(episode.id))}
-      />
+      <CommentSheet episode={episode} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
     </View>
   );
 }
@@ -222,6 +234,10 @@ function seek(target: VideoPlayer, time: number) {
 
 function setRate(target: VideoPlayer, rate: number) {
   target.playbackRate = rate;
+}
+
+function setMuted(target: VideoPlayer, value: boolean) {
+  target.muted = value;
 }
 
 const styles = StyleSheet.create({
@@ -320,5 +336,20 @@ const styles = StyleSheet.create({
   trackFill: {
     height: '100%',
     backgroundColor: colors.accent,
+  },
+  caption: {
+    alignSelf: 'center',
+    marginTop: 8,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    maxWidth: '90%',
+  },
+  captionText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'center',
   },
 });

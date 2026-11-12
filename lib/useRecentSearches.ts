@@ -3,6 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 
 const storageKey = 'dramashorts.recentSearches';
 const limit = 8;
+const clears = new Set<() => void>();
+
+export function clearStoredSearches() {
+  AsyncStorage.removeItem(storageKey).catch(() => {});
+  clears.forEach((listener) => listener());
+}
 
 export function useRecentSearches() {
   const [recent, setRecent] = useState<string[]>([]);
@@ -16,8 +22,11 @@ export function useRecentSearches() {
         if (Array.isArray(parsed)) setRecent(parsed.filter((item) => typeof item === 'string'));
       })
       .catch(() => {});
+    const listener = () => setRecent([]);
+    clears.add(listener);
     return () => {
       cancelled = true;
+      clears.delete(listener);
     };
   }, []);
 

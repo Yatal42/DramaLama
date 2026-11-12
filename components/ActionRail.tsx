@@ -3,6 +3,7 @@ import { Pressable, Share, StyleSheet, Text, View, type StyleProp, type ViewStyl
 import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
+import { useWallet } from '@/context/Wallet';
 import type { Episode, Series } from '@/data/catalog';
 import { formatCount } from '@/lib/time';
 
@@ -24,6 +25,7 @@ export function ActionRail({
   style,
 }: ActionRailProps) {
   const { isLiked, toggleLiked, isSaved, toggleSaved } = usePlayback();
+  const { rewardLike, rewardShare } = useWallet();
   const liked = isLiked(episode.id);
   const saved = isSaved(show.id);
 
@@ -33,7 +35,10 @@ export function ActionRail({
         icon={liked ? 'heartFill' : 'heart'}
         color={liked ? colors.accent : colors.text}
         label={formatCount(show.likes + (liked ? 1 : 0))}
-        onPress={() => toggleLiked(episode.id)}
+        onPress={() => {
+          if (!liked) rewardLike();
+          toggleLiked(episode.id);
+        }}
       />
       <RailButton icon="comment" label={formatCount(commentTotal)} onPress={onComments} />
       <RailButton
@@ -49,7 +54,9 @@ export function ActionRail({
         onPress={() => {
           Share.share({
             message: `Watching ${show.title}, episode ${episode.number}, on DramaLama`,
-          }).catch(() => {});
+          })
+            .then(() => rewardShare())
+            .catch(() => {});
         }}
       />
     </View>

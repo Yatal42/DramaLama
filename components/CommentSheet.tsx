@@ -15,32 +15,36 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/Icon';
 import { colors } from '@/constants/theme';
+import { useCommunity } from '@/context/Community';
 import { useWallet } from '@/context/Wallet';
 import type { Episode } from '@/data/catalog';
-import { commentCount, formatAgo, hasProfanity, seedComments, type Comment } from '@/data/comments';
+import { formatAgo, hasProfanity, seedComments, totalComments } from '@/data/comments';
 import { formatCount } from '@/lib/time';
 
-const posted = new Map<string, Comment[]>();
-
-export function totalComments(episodeId: string) {
-  return commentCount(episodeId) + (posted.get(episodeId)?.length ?? 0);
-}
+type Row = {
+  id: string;
+  author: string;
+  authorId: string;
+  text: string;
+  minutesAgo: number;
+  likes: number;
+  mine?: boolean;
+  parentId?: string;
+};
 
 type CommentSheetProps = {
   episode: Episode;
   visible: boolean;
   onClose: () => void;
-  onPosted: () => void;
 };
 
-export function CommentSheet({ episode, visible, onClose, onPosted }: CommentSheetProps) {
+export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
   const insets = useSafeAreaInsets();
-  const { rewardComment } = useWallet();
-  const seeded = useMemo(() => seedComments(episode.id), [episode.id]);
-  const [mine, setMine] = useState<Comment[]>(() => posted.get(episode.id) ?? []);
-  const [liked, setLiked] = useState<string[]>([]);
-  const [hidden, setHidden] = useState<string[]>([]);
+  const wallet = useWallet();
+  const community = useCommunity();
+  const [sort, setSort] = useState<'top' | 'new'>('top');
   const [draft, setDraft] = useState('');
+  const [replyTo, setReplyTo] = useState<Row | null>(null);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -50,7 +54,30 @@ export function CommentSheet({ episode, visible, onClose, onPosted }: CommentShe
     return () => clearTimeout(handle);
   }, [toast]);
 
-  const list = [...mine, ...seeded].filter((item) => !hidden.includes(item.id));
+  const rows = useMemo(() => {
+    const seeded: Row[] = seedComments(episode.id);
+    const mine: Row[] = community.comments
+      .filter((item) => item.episodeId === episode.id)
+      .map((item) => ({
+        id: item.id,
+        author: item.author,
+        authorId: item.authorId,
+        text: item.text,
+        minutesAgo: Math.max(0, Math.floor((Date.now() - item.createdAt) / 60000)),
+        likes: 0,
+        mine: item.authorId === 'me',
+        parentId: item.parentId,
+      }));
+    return [...mine, ...seeded].filter(
+      (item) => !community.hidden.includes(item.id) && !community.blocked.includes(item.authorId),
+    );
+  }, [community.blocked, community.comments, community.hidden, episode.id]);
+
+  const replies = rows.filter((item) => item.parentId);
+  const tops = rows
+    .filter((item) => !item.parentId)
+    .sort((a, b) => (sort === 'top' ? b.likes - a.likes : a.minutesAgo - b.minutesAgo));
+  const total = totalComments(episode.id, community.count(episode.id));
 
   function post() {
     const text = draft.trim();
@@ -59,45 +86,104 @@ export function CommentSheet({ episode, visible, onClose, onPosted }: CommentShe
       setError('Please keep it friendly. This comment contains blocked words.');
       return;
     }
-    const comment: Comment = {
+    const parent = replyTo && !replyTo.parentId ? replyTo : replyTo ? tops.find((item) => item.id === replyTo.parentId) : null;
+    community.addComment({
       id: `${episode.id}-mine-${Date.now()}`,
-      author: 'You',
-      text,
-      minutesAgo: 0,
-      likes: 0,
-      mine: true,
-    };
-    const next = [comment, ...mine];
-    posted.set(episode.id, next);
-    setMine(next);
+      episodeId: episode.id,
+      author: wallet.displayName || 'You',
+      authorId: 'me',
+      text: parent ? `@${parent.author} ${text.replace(/^@\S+\s*/, '')}` : text,
+      createdAt: Date.now(),
+      parentId: parent?.id,
+    });
     setDraft('');
+    setReplyTo(null);
     setError('');
-    onPosted();
-    const earned = rewardComment();
-    setToast(earned > 0 ? `+${earned} points for commenting` : 'Daily comment points reached');
+    const earned = wallet.rewardComment();
+    setToast(earned > 0 ? `+${earned} points for commenting` : 'Daily comment points are used up. The comment is still posted.');
   }
 
-  function report(comment: Comment) {
-    setHidden((current) => [...current, comment.id]);
-    Alert.alert('Comment reported', 'Thanks for letting us know. Our team will review it within 24 hours.');
+  function report(row: Row) {
+    community.report(row.id);
+    Alert.alert('Comment reported', 'It is hidden for you now. Our team reviews reports within 24 hours.');
+  }
+
+  function block(row: Row) {
+    community.block(row.authorId);
+    Alert.alert('Viewer blocked', `You will not see comments from ${row.author}.`);
+  }
+
+  function renderRow(item: Row, nested = false) {
+    const isLiked = community.liked.includes(item.id);
+    const children = replies
+      .filter((reply) => reply.parentId === item.id)
+      .sort((a, b) => b.minutesAgo - a.minutesAgo);
+    return (
+      <View key={item.id}>
+        <View style={[styles.comment, nested && styles.nested]}>
+          <View style={[styles.avatar, item.mine && styles.avatarMine]}>
+            <Text style={styles.avatarText}>{item.author[0]?.toUpperCase()}</Text>
+          </View>
+          <View style={styles.commentBody}>
+            <Text style={styles.author}>
+              {item.author} <Text style={styles.ago}>· {formatAgo(item.minutesAgo)}</Text>
+            </Text>
+            <Text style={styles.text}>{item.text}</Text>
+            <View style={styles.actions}>
+              <Pressable hitSlop={8} onPress={() => setReplyTo(item)}>
+                <Text style={styles.action}>Reply</Text>
+              </Pressable>
+              {!item.mine ? (
+                <>
+                  <Pressable hitSlop={8} onPress={() => report(item)} style={styles.reportButton}>
+                    <Icon name="flag" size={12} color={colors.faint} />
+                    <Text style={styles.action}>Report</Text>
+                  </Pressable>
+                  <Pressable hitSlop={8} onPress={() => block(item)}>
+                    <Text style={styles.action}>Block</Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </View>
+          </View>
+          <Pressable
+            hitSlop={8}
+            style={styles.like}
+            onPress={() => {
+              const likedNow = community.toggleLike(item.id);
+              if (likedNow) {
+                const earned = wallet.rewardLike();
+                if (earned > 0) setToast(`+${earned} points for the like`);
+              }
+            }}>
+            <Icon name={isLiked ? 'heartFill' : 'heart'} size={16} color={isLiked ? colors.accent : colors.muted} />
+            <Text style={styles.likeCount}>{formatCount(item.likes + (isLiked ? 1 : 0))}</Text>
+          </Pressable>
+        </View>
+        {children.map((reply) => renderRow(reply, true))}
+      </View>
+    );
   }
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 10 }]}>
           <View style={styles.handle} />
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {formatCount(totalComments(episode.id))} comments
-            </Text>
+            <Text style={styles.title}>{formatCount(total)} comments</Text>
             <Text style={styles.subtitle}>Ep. {episode.number}</Text>
             <Pressable onPress={onClose} hitSlop={10} style={styles.close}>
               <Icon name="close" size={18} color={colors.muted} />
             </Pressable>
+          </View>
+          <View style={styles.sorts}>
+            {(['top', 'new'] as const).map((item) => (
+              <Pressable key={item} onPress={() => setSort(item)} style={[styles.sort, sort === item && styles.sortOn]}>
+                <Text style={[styles.sortText, sort === item && styles.sortTextOn]}>{item === 'top' ? 'Top' : 'Newest'}</Text>
+              </Pressable>
+            ))}
           </View>
 
           {toast ? (
@@ -108,55 +194,22 @@ export function CommentSheet({ episode, visible, onClose, onPosted }: CommentShe
           ) : null}
 
           <FlatList
-            data={list}
+            data={tops}
             keyExtractor={(item) => item.id}
             style={styles.list}
             keyboardShouldPersistTaps="handled"
-            renderItem={({ item }) => {
-              const isLiked = liked.includes(item.id);
-              return (
-                <View style={styles.comment}>
-                  <View style={[styles.avatar, item.mine && styles.avatarMine]}>
-                    <Text style={styles.avatarText}>{item.author[0]?.toUpperCase()}</Text>
-                  </View>
-                  <View style={styles.commentBody}>
-                    <Text style={styles.author}>
-                      {item.author} <Text style={styles.ago}>· {formatAgo(item.minutesAgo)}</Text>
-                    </Text>
-                    <Text style={styles.text}>{item.text}</Text>
-                    <View style={styles.actions}>
-                      <Pressable hitSlop={8} onPress={() => setDraft(`@${item.author} `)}>
-                        <Text style={styles.action}>Reply</Text>
-                      </Pressable>
-                      {!item.mine ? (
-                        <Pressable hitSlop={8} onPress={() => report(item)} style={styles.reportButton}>
-                          <Icon name="flag" size={12} color={colors.faint} />
-                          <Text style={styles.action}>Report</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  </View>
-                  <Pressable
-                    hitSlop={8}
-                    style={styles.like}
-                    onPress={() =>
-                      setLiked((current) =>
-                        isLiked ? current.filter((id) => id !== item.id) : [...current, item.id],
-                      )
-                    }>
-                    <Icon
-                      name={isLiked ? 'heartFill' : 'heart'}
-                      size={16}
-                      color={isLiked ? colors.accent : colors.muted}
-                    />
-                    <Text style={styles.likeCount}>{formatCount(item.likes + (isLiked ? 1 : 0))}</Text>
-                  </Pressable>
-                </View>
-              );
-            }}
+            renderItem={({ item }) => renderRow(item)}
           />
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          {replyTo ? (
+            <View style={styles.replying}>
+              <Text style={styles.replyingText}>Replying to {replyTo.author}</Text>
+              <Pressable onPress={() => setReplyTo(null)} hitSlop={8}>
+                <Icon name="close" size={14} color={colors.muted} />
+              </Pressable>
+            </View>
+          ) : null}
           <View style={styles.composer}>
             <TextInput
               value={draft}
@@ -164,7 +217,7 @@ export function CommentSheet({ episode, visible, onClose, onPosted }: CommentShe
                 setDraft(value);
                 if (error) setError('');
               }}
-              placeholder="Add a comment..."
+              placeholder={wallet.isGuest ? 'Comment as guest...' : 'Add a comment...'}
               placeholderTextColor={colors.faint}
               style={styles.input}
               returnKeyType="send"
@@ -199,7 +252,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingTop: 8,
-    height: '62%',
+    height: '68%',
   },
   handle: {
     alignSelf: 'center',
@@ -234,6 +287,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  sorts: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    marginBottom: 6,
+  },
+  sort: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: colors.card,
+  },
+  sortOn: {
+    backgroundColor: colors.accent,
+  },
+  sortText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  sortTextOn: {
+    color: colors.onAccent,
+  },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -249,6 +325,7 @@ const styles = StyleSheet.create({
     color: colors.gold,
     fontSize: 13,
     fontWeight: '800',
+    flex: 1,
   },
   list: {
     flex: 1,
@@ -258,6 +335,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  nested: {
+    paddingLeft: 58,
   },
   avatar: {
     width: 34,
@@ -323,6 +403,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     paddingHorizontal: 16,
     paddingBottom: 6,
+  },
+  replying: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 6,
+  },
+  replyingText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
   },
   composer: {
     flexDirection: 'row',

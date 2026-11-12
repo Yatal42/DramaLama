@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { colors } from '@/constants/theme';
+import { useWallet } from '@/context/Wallet';
 import type { Episode, Series } from '@/data/catalog';
 
 const pageSize = 30;
@@ -14,6 +16,7 @@ type EpisodeGridProps = {
 };
 
 export function EpisodeGrid({ show, currentNumber, columns = 6, onSelect }: EpisodeGridProps) {
+  const { canWatch } = useWallet();
   const pages = Math.ceil(show.episodes.length / pageSize);
   const [page, setPage] = useState(() =>
     currentNumber ? Math.min(pages - 1, Math.floor((currentNumber - 1) / pageSize)) : 0,
@@ -53,6 +56,7 @@ export function EpisodeGrid({ show, currentNumber, columns = 6, onSelect }: Epis
           ? visible.map((episode) => {
               const current = episode.number === currentNumber;
               const watched = currentNumber !== undefined && episode.number < currentNumber;
+              const locked = !canWatch(show, episode);
               return (
                 <Pressable
                   key={episode.id}
@@ -62,6 +66,7 @@ export function EpisodeGrid({ show, currentNumber, columns = 6, onSelect }: Epis
                     { width: tile, height: tile * 0.82 },
                     watched && styles.tileWatched,
                     current && styles.tileCurrent,
+                    locked && styles.tileLocked,
                     pressed && styles.pressed,
                   ]}>
                   <Text
@@ -72,6 +77,7 @@ export function EpisodeGrid({ show, currentNumber, columns = 6, onSelect }: Epis
                     ]}>
                     {episode.number}
                   </Text>
+                  {locked ? <Icon name="lock" size={12} color={colors.gold} style={styles.lock} /> : null}
                   {current ? <PlayingBars /> : null}
                 </Pressable>
               );
@@ -137,6 +143,14 @@ const styles = StyleSheet.create({
   tileCurrent: {
     borderColor: colors.accent,
     backgroundColor: colors.accentSoft,
+  },
+  tileLocked: {
+    backgroundColor: '#12121A',
+  },
+  lock: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
   },
   tileText: {
     color: colors.text,

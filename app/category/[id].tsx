@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, spacing } from '@/constants/theme';
-import { categories, getCategory, type Series } from '@/data/catalog';
+import { useWallet } from '@/context/Wallet';
+import { categories, getCategory, hideMature, tagsIn, type Series } from '@/data/catalog';
 import { openCategory, openSearch, openSeries } from '@/lib/nav';
 import { formatCount, seriesCount } from '@/lib/time';
 
@@ -27,13 +28,23 @@ export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const category = getCategory(id ?? '');
+  const wallet = useWallet();
   const [sort, setSort] = useState<SortId>('popular');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagOwner, setTagOwner] = useState(id ?? '');
+  if ((id ?? '') !== tagOwner) {
+    setTagOwner(id ?? '');
+    setSelectedTags([]);
+  }
   const [width, setWidth] = useState(0);
+  const tagOptions = useMemo(() => (category ? tagsIn(category.series) : []), [category]);
   const shows = useMemo(() => {
     if (!category) return [];
     const compare = sorts.find((item) => item.id === sort)?.compare ?? sorts[0].compare;
-    return [...category.series].sort(compare);
-  }, [category, sort]);
+    return hideMature([...category.series], wallet.matureFilter)
+      .filter((item) => selectedTags.length === 0 || selectedTags.every((tag) => item.tags.includes(tag)))
+      .sort(compare);
+  }, [category, selectedTags, sort, wallet.matureFilter]);
   const gridWidth = width > 0 ? (width - spacing.screen * 2 - spacing.gap * 2) / 3 : 0;
 
   if (!category) {
@@ -76,6 +87,31 @@ export default function CategoryScreen() {
             );
           })}
         </View>
+
+        {tagOptions.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tags}>
+            {selectedTags.length > 0 ? (
+              <Pressable onPress={() => setSelectedTags([])} style={styles.chip}>
+                <Text style={styles.chipText}>Clear</Text>
+              </Pressable>
+            ) : null}
+            {tagOptions.map((tag) => {
+              const selected = selectedTags.includes(tag);
+              return (
+                <Pressable
+                  key={tag}
+                  onPress={() =>
+                    setSelectedTags((current) =>
+                      current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag],
+                    )
+                  }
+                  style={[styles.chip, selected && styles.chipSelected]}>
+                  <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{tag}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
 
         <View style={styles.grid}>
           {gridWidth > 0
@@ -184,6 +220,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   sorts: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: spacing.screen,
+    marginBottom: 12,
+  },
+  tags: {
     flexDirection: 'row',
     gap: 8,
     paddingHorizontal: spacing.screen,

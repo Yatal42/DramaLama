@@ -43,6 +43,11 @@ const icons = {
   crown: { ios: 'crown.fill', android: 'workspace_premium', web: 'workspace_premium' },
   coin: { ios: 'dollarsign.circle.fill', android: 'paid', web: 'paid' },
   points: { ios: 'star.circle.fill', android: 'stars', web: 'stars' },
+  lock: { ios: 'lock.fill', android: 'lock', web: 'lock' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
+  volume: { ios: 'speaker.wave.2.fill', android: 'volume_up', web: 'volume_up' },
+  mute: { ios: 'speaker.slash.fill', android: 'volume_off', web: 'volume_off' },
+  captions: { ios: 'captions.bubble.fill', android: 'closed_caption', web: 'closed_caption' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;

@@ -17,8 +17,10 @@ import { EpisodeGrid } from '@/components/EpisodeGrid';
 import { Icon } from '@/components/Icon';
 import { BadgeTag, Poster } from '@/components/Poster';
 import { colors, gradients, spacing } from '@/constants/theme';
+import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import { getGenreCategory, getSeries, seriesList } from '@/data/catalog';
+import { totalComments } from '@/data/comments';
 import { openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { formatCount } from '@/lib/time';
 
@@ -28,6 +30,7 @@ export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const show = getSeries(id ?? '');
   const { getProgress, isSaved, toggleSaved } = usePlayback();
+  const community = useCommunity();
   const [expanded, setExpanded] = useState(false);
 
   if (!show) {
@@ -142,7 +145,16 @@ export default function SeriesScreen() {
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Episodes</Text>
-            <Text style={styles.sectionMeta}>{show.episodes.length} episodes · All available</Text>
+            <Text style={styles.sectionMeta}>
+              {show.freeEpisodeCount} free · then {show.coinPrice} coins ·{' '}
+              {formatCount(
+                show.episodes.reduce(
+                  (sum, episode) => sum + totalComments(episode.id, community.count(episode.id)),
+                  0,
+                ),
+              )}{' '}
+              comments
+            </Text>
           </View>
           <EpisodeGrid
             show={show}

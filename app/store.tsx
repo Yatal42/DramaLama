@@ -6,43 +6,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
-
-type Pack = {
-  id: string;
-  title: string;
-  bonus?: string;
-  price: string;
-  highlight?: boolean;
-};
-
-const coinPacks: Pack[] = [
-  { id: 'c100', title: '100 coins', price: '$1.99' },
-  { id: 'c300', title: '300 coins', bonus: '+30 bonus', price: '$4.99', highlight: true },
-  { id: 'c700', title: '700 coins', bonus: '+120 bonus', price: '$9.99' },
-  { id: 'c1500', title: '1,500 coins', bonus: '+400 bonus', price: '$19.99' },
-];
-
-const vipPlans: Pack[] = [
-  { id: 'vw', title: 'Weekly VIP', price: '$4.99 / week' },
-  { id: 'vm', title: 'Monthly VIP', bonus: 'Most popular', price: '$14.99 / month', highlight: true },
-  { id: 'vy', title: 'Yearly VIP', bonus: 'Save 45%', price: '$99.99 / year' },
-];
-
-const pointPacks: Pack[] = [
-  { id: 'p200', title: '200 points', price: '$0.99' },
-  { id: 'p1000', title: '1,000 points', bonus: '+100 bonus', price: '$3.99' },
-];
-
-function buy(pack: Pack) {
-  Alert.alert(
-    pack.title,
-    `${pack.price}\n\nIn the live app this purchase goes through the App Store or Google Play. Purchases are not connected in this demo.`,
-  );
-}
+import { coinPacks, firstPurchaseBonus, pointPacks, vipPlans, type Product } from '@/data/store';
 
 export default function StoreScreen() {
   const insets = useSafeAreaInsets();
-  const { coins, points } = useWallet();
+  const wallet = useWallet();
+  const { coins, points } = wallet;
+
+  function buy(pack: Product) {
+    Alert.alert(
+      pack.title,
+      `${pack.price}\n\nThis demo grants it on this device. The live app charges through the App Store or Google Play, and the balance updates after the receipt is checked.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Continue',
+          onPress: () => {
+            const result = wallet.purchase(pack.id);
+            Alert.alert(result.ok ? 'Purchase complete' : 'Purchase failed', result.message);
+          },
+        },
+      ],
+    );
+  }
 
   return (
     <ScrollView
@@ -62,20 +48,31 @@ export default function StoreScreen() {
 
       <Section title="VIP" subtitle="Unlock every episode and remove ads" icon="crown">
         {vipPlans.map((pack) => (
-          <PackRow key={pack.id} pack={pack} />
+          <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
         ))}
       </Section>
-      <Section title="Coins" subtitle="Unlock episodes one by one" icon="coin">
+      <Section
+        title="Coins"
+        subtitle={
+          wallet.firstPurchaseDone
+            ? 'Unlock episodes one by one'
+            : `Unlock episodes one by one. First purchase adds ${firstPurchaseBonus} bonus coins.`
+        }
+        icon="coin">
         {coinPacks.map((pack) => (
-          <PackRow key={pack.id} pack={pack} />
+          <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
         ))}
       </Section>
       <Section title="Points" subtitle="Get rewards and companion outfits faster" icon="points">
         {pointPacks.map((pack) => (
-          <PackRow key={pack.id} pack={pack} />
+          <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
         ))}
       </Section>
-      <Pressable onPress={() => Alert.alert('Restore purchases', 'Nothing to restore in this demo.')}>
+      <Pressable
+        onPress={() => {
+          const result = wallet.restore();
+          Alert.alert(result.ok ? 'Restored' : 'Nothing to restore', result.message);
+        }}>
         <Text style={styles.restore}>Restore purchases</Text>
       </Pressable>
     </ScrollView>
@@ -117,10 +114,10 @@ function Section({
   );
 }
 
-function PackRow({ pack }: { pack: Pack }) {
+function PackRow({ pack, onPress }: { pack: Product; onPress: () => void }) {
   return (
     <Pressable
-      onPress={() => buy(pack)}
+      onPress={onPress}
       style={({ pressed }) => [styles.pack, pack.highlight && styles.packHighlight, pressed && styles.pressed]}>
       <View style={styles.packCopy}>
         <Text style={styles.packTitle}>{pack.title}</Text>

@@ -1,15 +1,19 @@
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EpisodeSheet } from '@/components/EpisodeSheet';
 import { Icon } from '@/components/Icon';
+import { PaywallSheet } from '@/components/PaywallSheet';
 import { Poster } from '@/components/Poster';
+import { QuizPrompt } from '@/components/QuizPrompt';
 import { ShortPage } from '@/components/ShortPlayer';
 import { colors } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
+import { useWallet } from '@/context/Wallet';
 import { getSeries, type Episode, type Series } from '@/data/catalog';
+import { dismissQuizPrompt, quizPromptDismissed } from '@/lib/quizSession';
 
 const speeds = [1, 1.25, 1.5, 2];
 
@@ -35,7 +39,10 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const { getProgress } = usePlayback();
+  const wallet = useWallet();
   const listRef = useRef<FlatList<Episode>>(null);
+  const autoTried = useRef('');
+  const booted = useRef(false);
   const initialIndex = Math.max(
     0,
     show.episodes.findIndex((item) => item.id === episodeId),
@@ -48,22 +55,58 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const [index, setIndex] = useState(initialIndex);
   const [sheet, setSheet] = useState(false);
   const [speed, setSpeed] = useState(1);
+  const [muted, setMuted] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [suppressed, setSuppressed] = useState<string | null>(null);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState(false);
   const current = show.episodes[index];
+  const locked = !wallet.canWatch(show, current);
+  const paywallVisible = locked && suppressed !== current.id;
+
+  function maybeAutoUnlock(episode: Episode) {
+    if (wallet.canWatch(show, episode)) return;
+    if (!wallet.autoUnlock || wallet.coins < show.coinPrice) return;
+    if (autoTried.current === episode.id) return;
+    autoTried.current = episode.id;
+    const result = wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`);
+    if (result.ok) setJustUnlocked(true);
+  }
 
   function jumpTo(target: number, animated: boolean) {
     setFinished(false);
     setIndex(target);
+    const episode = show.episodes[target];
+    if (episode) maybeAutoUnlock(episode);
     listRef.current?.scrollToIndex({ index: target, animated });
   }
 
+  function goNext(from: number) {
+    if (from + 1 < show.episodes.length) jumpTo(from + 1, true);
+    else setFinished(true);
+  }
+
+  useEffect(() => {
+    if (!justUnlocked) return;
+    const handle = setTimeout(() => setJustUnlocked(false), 1400);
+    return () => clearTimeout(handle);
+  }, [justUnlocked]);
+
   return (
-    <View style={styles.screen} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+    <View
+      style={styles.screen}
+      onLayout={(event) => {
+        setHeight(event.nativeEvent.layout.height);
+        if (!booted.current) {
+          booted.current = true;
+          maybeAutoUnlock(show.episodes[index]);
+        }
+      }}>
       {height > 0 ? (
         <FlatList
           ref={listRef}
           data={show.episodes}
-          extraData={`${index}-${focused}-${sheet}-${finished}-${speed}`}
+          extraData={`${index}-${focused}-${sheet}-${finished}-${speed}-${muted}-${wallet.captions}-${locked}`}
           keyExtractor={(item) => item.id}
           pagingEnabled
           showsVerticalScrollIndicator={false}
@@ -78,6 +121,8 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
             if (next !== index) {
               setFinished(false);
               setIndex(next);
+              const episode = show.episodes[next];
+              if (episode) maybeAutoUnlock(episode);
             }
           }}
           renderItem={({ item, index: itemIndex }) => (
@@ -86,19 +131,23 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
               episode={item}
               height={height}
               near={Math.abs(itemIndex - index) <= 1}
-              active={focused && !sheet && !finished && itemIndex === index}
+              active={focused && !sheet && !finished && !quizOpen && itemIndex === index && wallet.canWatch(show, item)}
               startAt={itemIndex === initialIndex ? initialStart : 0}
               playbackRate={speed}
+              locked={!wallet.canWatch(show, item)}
+              muted={muted}
+              captions={wallet.captions}
               trackProgress
               bottomInset={insets.bottom}
               onEpisodes={() => setSheet(true)}
               onEnded={() => {
                 if (itemIndex !== index) return;
-                if (itemIndex + 1 < show.episodes.length) {
-                  jumpTo(itemIndex + 1, true);
-                } else {
-                  setFinished(true);
+                const first = wallet.noteFinished(item.id);
+                if (first && !wallet.taste.completed && !quizPromptDismissed()) {
+                  setQuizOpen(true);
+                  return;
                 }
+                goNext(itemIndex);
               }}
               info={<EpisodeInfo show={show} episode={item} onOpenSheet={() => setSheet(true)} />}
             />
@@ -118,12 +167,35 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
             Episode {current.number} of {show.episodes.length}
           </Text>
         </View>
+        <Pressable onPress={() => setMuted((value) => !value)} style={styles.topButton}>
+          <Icon name={muted ? 'mute' : 'volume'} size={18} color={colors.text} />
+        </Pressable>
+        <Pressable onPress={() => wallet.setPref({ captions: !wallet.captions })} style={styles.topButton}>
+          <Icon name="captions" size={18} color={wallet.captions ? colors.accent : colors.text} />
+        </Pressable>
         <Pressable
           onPress={() => setSpeed(speeds[(speeds.indexOf(speed) + 1) % speeds.length])}
           style={styles.speed}>
           <Text style={styles.speedText}>{speed}x</Text>
         </Pressable>
       </View>
+
+      {locked && !paywallVisible ? (
+        <View style={styles.lockOverlay}>
+          <Icon name="lock" size={28} color={colors.gold} />
+          <Text style={styles.lockTitle}>Episode {current.number} is locked</Text>
+          <Text style={styles.lockBody}>{show.coinPrice} coins · you have {wallet.coins}</Text>
+          <Pressable onPress={() => setSuppressed(null)} style={styles.finaleButton}>
+            <Text style={styles.finaleButtonText}>Unlock episode</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {justUnlocked ? (
+        <View pointerEvents="none" style={styles.unlocked}>
+          <Text style={styles.unlockedText}>Unlocked</Text>
+        </View>
+      ) : null}
 
       {finished ? (
         <View style={styles.finale}>
@@ -145,6 +217,30 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
         currentNumber={current.number}
         onClose={() => setSheet(false)}
         onSelect={(episode) => jumpTo(episode.number - 1, false)}
+      />
+      <PaywallSheet
+        show={show}
+        episode={current}
+        visible={paywallVisible}
+        onClose={() => setSuppressed(current.id)}
+        onUnlocked={() => {
+          setSuppressed(current.id);
+          setJustUnlocked(true);
+        }}
+      />
+      <QuizPrompt
+        visible={quizOpen}
+        onSkip={() => {
+          dismissQuizPrompt();
+          setQuizOpen(false);
+          goNext(index);
+        }}
+        onStart={() => {
+          dismissQuizPrompt();
+          setQuizOpen(false);
+          goNext(index);
+          router.push('/preferences');
+        }}
       />
     </View>
   );
@@ -319,5 +415,36 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.75,
+  },
+  lockOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    padding: 24,
+  },
+  lockTitle: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  lockBody: {
+    color: colors.muted,
+    fontSize: 14,
+  },
+  unlocked: {
+    position: 'absolute',
+    top: '42%',
+    alignSelf: 'center',
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  unlockedText: {
+    color: colors.gold,
+    fontSize: 16,
+    fontWeight: '900',
   },
 });

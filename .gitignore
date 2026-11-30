@@ -45,3 +45,4 @@ server/.data
 # local avatar debug captures
 /debug-*.jpg
 /face-*.png
+.vercel

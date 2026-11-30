@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { CategoryTile } from '@/components/CategoryTile';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, spacing } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
-import { allGenres, categories, hideMature, popularSearches, searchSeries, seriesList, tagsIn, type Series } from '@/data/catalog';
+import { type Series } from '@/data/catalog';
 import { openSeries } from '@/lib/nav';
 import { formatCount, resultCount } from '@/lib/time';
 import { useRecentSearches } from '@/lib/useRecentSearches';
@@ -25,6 +27,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ q?: string }>();
   const wallet = useWallet();
+  const { allGenres, categories, hideMature, matchesTags, popularSearches, searchSeries, seriesList, tagsIn } = useCatalog();
   const [query, setQuery] = useState(() => params.q ?? '');
   const [genre, setGenre] = useState(allGenres);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -41,7 +44,7 @@ export default function SearchScreen() {
         ),
         wallet.matureFilter,
       ),
-    [query, wallet.matureFilter, wallet.personalization, wallet.taste.genres, wallet.taste.tropes],
+    [hideMature, query, searchSeries, wallet.matureFilter, wallet.personalization, wallet.taste.genres, wallet.taste.tropes],
   );
   const resultGenres = useMemo(
     () => [allGenres, ...Array.from(new Set(results.map((item) => item.genre)))],
@@ -51,10 +54,7 @@ export default function SearchScreen() {
   const tagOptions = useMemo(() => tagsIn(results), [results]);
   const genreFiltered =
     activeGenre === allGenres ? results : results.filter((item) => item.genre === activeGenre);
-  const filtered =
-    selectedTags.length === 0
-      ? genreFiltered
-      : genreFiltered.filter((item) => selectedTags.every((tag) => item.tags.includes(tag)));
+  const filtered = genreFiltered.filter((item) => matchesTags(item, selectedTags));
   const because = hideMature(
     seriesList.filter((item) => wallet.personalization && wallet.taste.genres.includes(item.genre)),
     wallet.matureFilter,
@@ -77,6 +77,7 @@ export default function SearchScreen() {
 
   return (
     <View style={styles.screen} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <Ambient />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.field}>
           <Icon name="search" size={18} color={colors.muted} />
@@ -164,7 +165,9 @@ export default function SearchScreen() {
             ))}
             {results.length === 0 ? (
               <View style={styles.empty}>
-                <Icon name="search" size={30} color={colors.faint} />
+                <View style={styles.emptyMark}>
+                  <Icon name="search" size={22} color={colors.accent} />
+                </View>
                 <Text style={styles.emptyTitle}>No matches for &quot;{query.trim()}&quot;</Text>
                 <Text style={styles.emptyBody}>Try another word, or one of the popular searches</Text>
                 <View style={styles.wrap}>
@@ -298,10 +301,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: colors.card,
+    backgroundColor: 'rgba(39,20,28,0.9)',
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 14,
-    height: 42,
+    height: 44,
   },
   input: {
     flex: 1,
@@ -328,6 +333,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 17,
     fontWeight: '800',
+    letterSpacing: -0.3,
   },
   link: {
     color: colors.accent,
@@ -375,7 +381,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   popularRankTop: {
-    color: colors.accent,
+    color: colors.gold,
+    textShadowColor: 'rgba(246,197,107,0.7)',
+    textShadowRadius: 8,
   },
   popularText: {
     flex: 1,
@@ -407,11 +415,18 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   chipSelected: {
     backgroundColor: colors.accent,
+    borderColor: colors.blush,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   chipText: {
     color: colors.muted,
@@ -461,17 +476,30 @@ const styles = StyleSheet.create({
     color: colors.muted,
     backgroundColor: colors.card,
     fontSize: 11,
-    fontWeight: '600',
-    borderRadius: 4,
+    fontWeight: '700',
+    borderRadius: 999,
     overflow: 'hidden',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   empty: {
     alignItems: 'center',
     gap: 10,
     marginTop: 40,
     paddingHorizontal: spacing.screen * 2,
+  },
+  emptyMark: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,155,180,0.45)',
+    marginBottom: 4,
   },
   emptyTitle: {
     color: colors.text,
@@ -492,6 +520,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   pressed: {
-    opacity: 0.75,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
 });

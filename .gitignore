@@ -31,7 +31,9 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+server/.data
 
 # typescript
 *.tsbuildinfo
@@ -39,3 +41,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local avatar debug captures
+/debug-*.jpg
+/face-*.png

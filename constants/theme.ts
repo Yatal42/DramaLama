@@ -1,27 +1,50 @@
 export const colors = {
-  bg: '#08080C',
-  bgRaised: '#14141B',
-  card: '#1C1C25',
-  line: '#272732',
-  text: '#FFFFFF',
-  muted: '#9C9CAB',
-  faint: '#5E5E6C',
-  accent: '#FF2D6F',
-  accentDeep: '#C4124F',
-  accentSoft: 'rgba(255,45,111,0.16)',
-  gold: '#FFC34D',
+  bg: '#0E070A',
+  bgRaised: '#1A0E13',
+  card: '#27141C',
+  line: '#3E2832',
+  text: '#FFF4F0',
+  muted: '#C9A8B2',
+  faint: '#8A6672',
+  accent: '#FF3B78',
+  accentDeep: '#C2185B',
+  accentSoft: 'rgba(255,59,120,0.18)',
+  blush: '#FF9BB4',
+  ember: '#FF7A52',
+  gold: '#F6C56B',
   onAccent: '#FFFFFF',
-  scrim: 'rgba(0,0,0,0.55)',
+  scrim: 'rgba(18,4,10,0.66)',
+  glow: 'rgba(255,59,120,0.5)',
 };
 
 export const gradients = {
-  accent: ['#FF4D7E', '#E0115A'] as const,
-  posterFade: ['rgba(8,8,12,0)', 'rgba(8,8,12,0.55)', 'rgba(8,8,12,0.96)'] as const,
-  topFade: ['rgba(0,0,0,0.6)', 'rgba(0,0,0,0)'] as const,
-  bottomFade: ['rgba(0,0,0,0)', 'rgba(0,0,0,0.45)', 'rgba(0,0,0,0.85)'] as const,
+  accent: ['#FF6B93', '#E11D5C'] as const,
+  velvet: ['#3A1826', '#160910'] as const,
+  posterFade: ['rgba(14,7,10,0)', 'rgba(14,7,10,0.48)', 'rgba(14,7,10,0.96)'] as const,
+  topFade: ['rgba(14,7,10,0.55)', 'rgba(14,7,10,0)'] as const,
+  bottomFade: ['rgba(14,7,10,0)', 'rgba(40,8,18,0.45)', 'rgba(14,7,10,0.92)'] as const,
+  heroFade: ['rgba(14,7,10,0)', 'rgba(14,7,10,0.94)'] as const,
+  wash: ['rgba(255,70,120,0.32)', 'rgba(255,122,82,0.08)', 'rgba(14,7,10,0)'] as const,
 };
 
 export const spacing = {
   screen: 16,
   gap: 10,
+};
+
+export const shadow = {
+  glow: {
+    shadowColor: '#FF3B78',
+    shadowOpacity: 0.45,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
+  },
+  gold: {
+    shadowColor: '#F6C56B',
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
 };

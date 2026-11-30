@@ -4,7 +4,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppGates } from '@/components/AppGates';
 import { colors } from '@/constants/theme';
+import { AvatarProvider } from '@/context/Avatar';
+import { CatalogProvider } from '@/context/Catalog';
 import { CommunityProvider } from '@/context/Community';
+import { InventoryProvider } from '@/context/Inventory';
 import { PlaybackProvider } from '@/context/Playback';
 import { WalletProvider } from '@/context/Wallet';
 
@@ -14,9 +17,12 @@ export default function RootLayout() {
   return (
     <View style={styles.shell}>
       <View style={styles.frame}>
+        <CatalogProvider>
         <PlaybackProvider>
           <WalletProvider>
-            <CommunityProvider>
+            <AvatarProvider>
+              <InventoryProvider>
+              <CommunityProvider>
               <StatusBar style="light" />
               <AppGates>
                 <Stack
@@ -33,6 +39,8 @@ export default function RootLayout() {
                     options={{ animation: 'fade', gestureEnabled: false }}
                   />
                   <Stack.Screen name="companion" options={{ animation: 'slide_from_bottom' }} />
+                  <Stack.Screen name="avatar" options={{ animation: 'slide_from_bottom' }} />
+                  <Stack.Screen name="skins" />
                   <Stack.Screen name="store" />
                   <Stack.Screen name="wallet" />
                   <Stack.Screen name="account" />
@@ -42,9 +50,12 @@ export default function RootLayout() {
                   <Stack.Screen name="legal" />
                 </Stack>
               </AppGates>
-            </CommunityProvider>
+              </CommunityProvider>
+              </InventoryProvider>
+            </AvatarProvider>
           </WalletProvider>
         </PlaybackProvider>
+        </CatalogProvider>
       </View>
     </View>
   );
@@ -55,7 +66,7 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
-    backgroundColor: '#05040A',
+    backgroundColor: '#070306',
     alignItems: 'center',
   },
   frame: {

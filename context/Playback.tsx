@@ -1,4 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { api } from '@/lib/api';
+import { apiEnabled } from '@/lib/apiConfig';
+import { ensureGuest } from '@/lib/session';
 import {
   createContext,
   useCallback,
@@ -59,6 +62,7 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   const entriesRef = useRef(entries);
   const savedRef = useRef(saved);
   const likedRef = useRef(liked);
+  const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +94,39 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!apiEnabled) return;
+    let cancelled = false;
+    ensureGuest()
+      .then(async () => {
+        const [progress, savedList, likedList] = await Promise.all([
+          api<{ entries: Progress[] }>('/me/progress'),
+          api<{ seriesIds: string[] }>('/me/saves'),
+          api<{ episodeIds: string[] }>('/me/likes'),
+        ]);
+        if (cancelled) return;
+        if (progress.ok) {
+          entriesRef.current = progress.body.entries;
+          setEntries(progress.body.entries);
+          AsyncStorage.setItem(progressKey, JSON.stringify(progress.body.entries)).catch(() => {});
+        }
+        if (savedList.ok) {
+          savedRef.current = savedList.body.seriesIds;
+          setSaved(savedList.body.seriesIds);
+          AsyncStorage.setItem(savedKey, JSON.stringify(savedList.body.seriesIds)).catch(() => {});
+        }
+        if (likedList.ok) {
+          likedRef.current = likedList.body.episodeIds;
+          setLiked(likedList.body.episodeIds);
+          AsyncStorage.setItem(likedKey, JSON.stringify(likedList.body.episodeIds)).catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const markProgress = useCallback(
     (seriesId: string, episodeId: string, positionSec: number) => {
       const next: Progress[] = [
@@ -104,6 +141,14 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
       entriesRef.current = next;
       setEntries(next);
       AsyncStorage.setItem(progressKey, JSON.stringify(next)).catch(() => {});
+      if (!apiEnabled) return;
+      if (progressTimer.current) clearTimeout(progressTimer.current);
+      progressTimer.current = setTimeout(() => {
+        void api('/me/progress', {
+          method: 'PUT',
+          body: JSON.stringify({ seriesId, episodeId, positionSec: Math.max(0, positionSec) }),
+        });
+      }, 3000);
     },
     [],
   );
@@ -113,6 +158,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     savedRef.current = next;
     setSaved(next);
     AsyncStorage.setItem(savedKey, JSON.stringify(next)).catch(() => {});
+    if (apiEnabled) {
+      void api(`/me/saves/${seriesId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ saved: next.includes(seriesId) }),
+      });
+    }
   }, []);
 
   const toggleLiked = useCallback((episodeId: string) => {
@@ -120,6 +171,12 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
     likedRef.current = next;
     setLiked(next);
     AsyncStorage.setItem(likedKey, JSON.stringify(next)).catch(() => {});
+    if (apiEnabled) {
+      void api(`/me/likes/${episodeId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ liked: next.includes(episodeId) }),
+      });
+    }
   }, []);
 
   const getProgress = useCallback(

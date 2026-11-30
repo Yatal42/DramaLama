@@ -189,22 +189,6 @@ export const seriesList: Series[] = inputs.map(build);
 
 export const allGenres = 'All';
 
-export const genres = [allGenres, ...Array.from(new Set(seriesList.map((item) => item.genre)))];
-
-export const trending = [...seriesList].sort((a, b) => b.views - a.views);
-
-export const featured = trending.slice(0, 4);
-
-export const fresh = seriesList.filter((item) => item.badge === 'New' || item.badge === 'Exclusive');
-
-export function getSeries(id: string) {
-  return seriesList.find((item) => item.id === id);
-}
-
-export function getEpisode(seriesId: string, episodeId: string) {
-  return getSeries(seriesId)?.episodes.find((item) => item.id === episodeId);
-}
-
 export type Category = {
   id: string;
   name: string;
@@ -214,7 +198,7 @@ export type Category = {
   series: Series[];
 };
 
-const genreDescriptions: Record<string, string> = {
+export const genreDescriptions: Record<string, string> = {
   Romance: 'Love, contracts, and broken hearts',
   Drama: 'Family secrets and big moments',
   Thriller: "Twists you won't see coming",
@@ -223,67 +207,68 @@ const genreDescriptions: Record<string, string> = {
   Comedy: 'Light laughs for the end of the day',
 };
 
-function byViews(list: Series[]) {
-  return [...list].sort((a, b) => b.views - a.views);
-}
+export const eveningEpisodeLimit = 24;
+export const sagaEpisodeMinimum = 45;
 
-const genreCategories: Category[] = genres.slice(1).map((genre) => {
-  const series = byViews(seriesList.filter((item) => item.genre === genre));
-  return {
-    id: genre.toLowerCase(),
-    name: genre,
-    description: genreDescriptions[genre] ?? '',
-    kind: 'genre',
-    accent: series[0]?.accent ?? '#444444',
-    series,
-  };
-});
+export type CollectionRule = {
+  badge?: string;
+  badges?: string[];
+  maxEpisodes?: number;
+  minEpisodes?: number;
+};
 
-const collectionCategories: Category[] = [
+export const collectionCatalog: {
+  id: string;
+  name: string;
+  description: string;
+  accent: string;
+  rule: CollectionRule;
+}[] = [
   {
     id: 'hot',
     name: 'Hot now',
     description: "What everyone's watching this week",
-    kind: 'collection',
     accent: '#E0115A',
-    series: byViews(seriesList.filter((item) => item.badge === 'Hot')),
+    rule: { badge: 'hot' },
   },
   {
     id: 'new',
     name: 'New & exclusive',
     description: 'Series that just landed',
-    kind: 'collection',
     accent: '#5B3FA8',
-    series: byViews(fresh),
+    rule: { badges: ['new', 'exclusive'] },
   },
   {
     id: 'binge',
     name: 'One-evening binge',
-    description: 'Up to 24 episodes, done in one evening',
-    kind: 'collection',
+    description: `Up to ${eveningEpisodeLimit} episodes, done in one evening`,
     accent: '#2F6B5E',
-    series: byViews(seriesList.filter((item) => item.episodes.length <= 24)),
+    rule: { maxEpisodes: eveningEpisodeLimit },
   },
   {
     id: 'saga',
     name: 'Long sagas',
-    description: "45+ episodes for when you don't want it to end",
-    kind: 'collection',
+    description: `${sagaEpisodeMinimum}+ episodes for when you don't want it to end`,
     accent: '#9C5A2E',
-    series: byViews(seriesList.filter((item) => item.episodes.length >= 45)),
+    rule: { minEpisodes: sagaEpisodeMinimum },
   },
 ];
 
-export const categories = [...genreCategories, ...collectionCategories].filter(
-  (item) => item.series.length > 0,
-);
-
-export function getCategory(id: string) {
-  return categories.find((item) => item.id === id);
+function byViews(list: Series[]) {
+  return [...list].sort((a, b) => b.views - a.views);
 }
 
-export function getGenreCategory(genre: string) {
-  return genreCategories.find((item) => item.name === genre);
+function isFresh(show: Series) {
+  return show.badge === 'New' || show.badge === 'Exclusive';
+}
+
+function inCollection(show: Series, rule: CollectionRule) {
+  const badge = show.badge?.toLowerCase();
+  if (rule.badge && badge !== rule.badge) return false;
+  if (rule.badges && !rule.badges.includes(badge ?? '')) return false;
+  if (typeof rule.maxEpisodes === 'number' && show.episodes.length > rule.maxEpisodes) return false;
+  if (typeof rule.minEpisodes === 'number' && show.episodes.length < rule.minEpisodes) return false;
+  return Boolean(rule.badge || rule.badges || rule.maxEpisodes !== undefined || rule.minEpisodes !== undefined);
 }
 
 export const popularSearches = ['CEO', 'Revenge', 'Werewolf', 'Contract marriage', 'Family secret', 'Mystery'];
@@ -348,11 +333,18 @@ function typoScore(entry: (typeof searchIndex)[number], term: string) {
   return words.some((word) => oneEditAway(word, term)) ? 20 : 0;
 }
 
-export function searchSeries(query: string, boost?: SearchBoost) {
+export function searchSeries(query: string, boost?: SearchBoost, list: Series[] = seriesList) {
+  const index = list === seriesList ? searchIndex : list.map((show) => ({
+    show,
+    title: normalize(show.title),
+    tags: show.tags.map(normalize),
+    genre: normalize(show.genre),
+    text: normalize(`${show.tagline} ${show.synopsis}`),
+  }));
   const terms = normalize(query).split(' ').filter(Boolean);
   if (terms.length === 0) return [];
   const results: { show: Series; score: number }[] = [];
-  for (const entry of searchIndex) {
+  for (const entry of index) {
     let score = 0;
     let matchedAll = true;
     for (const term of terms) {
@@ -398,10 +390,82 @@ export function hideMature(list: Series[], enabled: boolean) {
   return enabled ? list.filter((item) => !item.mature) : list;
 }
 
-export function nextEpisode(seriesId: string, episodeId: string) {
-  const show = getSeries(seriesId);
+export function matchesTags(show: { tags: string[] }, selected: string[]) {
+  return selected.length === 0 || selected.every((tag) => show.tags.includes(tag));
+}
+
+export function nextEpisode(seriesId: string, episodeId: string, list: Series[] = seriesList) {
+  const show = list.find((item) => item.id === seriesId);
   if (!show) return undefined;
   const index = show.episodes.findIndex((item) => item.id === episodeId);
   if (index < 0) return undefined;
   return show.episodes[index + 1];
+}
+
+export function buildCatalog(list: Series[], searches: string[] = popularSearches) {
+  const genreNames = [allGenres, ...Array.from(new Set(list.map((item) => item.genre)))];
+  const trendingList = [...list].sort((a, b) => b.views - a.views);
+  const freshList = list.filter(isFresh);
+  const genreCategoriesForList: Category[] = genreNames.slice(1).map((genre) => {
+    const series = byViews(list.filter((item) => item.genre === genre));
+    return {
+      id: genre.toLowerCase(),
+      name: genre,
+      description: genreDescriptions[genre] ?? '',
+      kind: 'genre' as const,
+      accent: series[0]?.accent ?? '#444444',
+      series,
+    };
+  });
+  const collectionCategoriesForList: Category[] = collectionCatalog.map((item) => ({
+    id: item.id,
+    name: item.name,
+    description: item.description,
+    kind: 'collection' as const,
+    accent: item.accent,
+    series: byViews(list.filter((show) => inCollection(show, item.rule))),
+  }));
+  const categoryList = [...genreCategoriesForList, ...collectionCategoriesForList].filter((item) => item.series.length > 0);
+  return {
+    seriesList: list,
+    allGenres,
+    genres: genreNames,
+    trending: trendingList,
+    featured: trendingList.slice(0, 4),
+    fresh: freshList,
+    categories: categoryList,
+    popularSearches: searches,
+    getSeries: (id: string) => list.find((item) => item.id === id),
+    getEpisode: (seriesId: string, episodeId: string) =>
+      list.find((item) => item.id === seriesId)?.episodes.find((item) => item.id === episodeId),
+    getCategory: (id: string) => categoryList.find((item) => item.id === id),
+    getGenreCategory: (genre: string) => genreCategoriesForList.find((item) => item.name === genre),
+    searchSeries: (query: string, boost?: SearchBoost) => searchSeries(query, boost, list),
+    tagsIn,
+    hideMature,
+    matchesTags,
+    nextEpisode: (seriesId: string, episodeId: string) => nextEpisode(seriesId, episodeId, list),
+  };
+}
+
+const bundled = buildCatalog(seriesList);
+
+export const genres = bundled.genres;
+export const trending = bundled.trending;
+export const featured = bundled.featured;
+export const fresh = bundled.fresh;
+export const categories = bundled.categories;
+export const getSeries = bundled.getSeries;
+export const getEpisode = bundled.getEpisode;
+export const getCategory = bundled.getCategory;
+export const getGenreCategory = bundled.getGenreCategory;
+
+let liveSeries: Series[] | null = null;
+
+export function setLiveSeries(list: Series[] | null) {
+  liveSeries = list;
+}
+
+export function getLiveSeries() {
+  return liveSeries ?? seriesList;
 }

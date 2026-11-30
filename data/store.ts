@@ -8,11 +8,13 @@ export type Product = {
   coins?: number;
   bonusCoins?: number;
   points?: number;
-  bonusPoints?: number;
   vipDays?: number;
 };
 
 export const firstPurchaseBonus = 50;
+
+export const demoPurchaseNote =
+  'This demo grants it on this device. The live app charges through the App Store or Google Play, and the balance updates after the receipt is checked.';
 
 export const coinPacks: Product[] = [
   { id: 'c100', title: '100 coins', price: '$1.99', kind: 'coins', coins: 100 },
@@ -60,20 +62,7 @@ export const vipPlans: Product[] = [
   { id: 'vy', title: 'Yearly VIP', bonus: 'Save 45%', price: '$99.99 / year', kind: 'vip', vipDays: 365 },
 ];
 
-export const pointPacks: Product[] = [
-  { id: 'p200', title: '200 points', price: '$0.99', kind: 'points', points: 200 },
-  {
-    id: 'p1000',
-    title: '1,000 points',
-    bonus: '+100 bonus',
-    price: '$3.99',
-    kind: 'points',
-    points: 1000,
-    bonusPoints: 100,
-  },
-];
-
-export const products = [...vipPlans, ...coinPacks, ...pointPacks];
+export const products = [...vipPlans, ...coinPacks];
 
 export function getProduct(id: string) {
   return products.find((item) => item.id === id);

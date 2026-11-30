@@ -12,6 +12,8 @@ import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import type { Episode, Series } from '@/data/catalog';
 import { totalComments } from '@/data/comments';
+import { fetchPlayback } from '@/lib/api';
+import { apiEnabled } from '@/lib/apiConfig';
 
 type ShortPageProps = {
   show: Series;
@@ -32,20 +34,44 @@ type ShortPageProps = {
   onEnded?: () => void;
 };
 
+function usePlaybackSource(episodeId: string, fallback: string, enabled: boolean) {
+  const [url, setUrl] = useState<string | null>(apiEnabled ? null : fallback);
+  useEffect(() => {
+    if (!apiEnabled) return;
+    let cancelled = false;
+    setUrl(null);
+    if (!enabled) return () => {
+      cancelled = true;
+    };
+    fetchPlayback(episodeId)
+      .then((result) => {
+        if (cancelled) return;
+        if (result?.status === 'ready' && result.url) setUrl(result.url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, episodeId]);
+  return apiEnabled ? url : fallback;
+}
+
 export function ShortPage(props: ShortPageProps) {
-  if (!props.near || props.locked) {
+  const source = usePlaybackSource(props.episode.id, props.episode.videoUrl, props.near && !props.locked);
+  if (!props.near || props.locked || !source) {
     return (
       <View style={[styles.page, { height: props.height }]}>
         <Poster show={props.show} radius={0} showBadge={false} showMeta={false} style={styles.fill} />
       </View>
     );
   }
-  return <ShortPlayer {...props} />;
+  return <ShortPlayer key={source} {...props} source={source} />;
 }
 
 function ShortPlayer({
   show,
   episode,
+  source,
   height,
   active,
   startAt = 0,
@@ -58,11 +84,11 @@ function ShortPlayer({
   info,
   onEpisodes,
   onEnded,
-}: ShortPageProps) {
+}: ShortPageProps & { source: string }) {
   const { markProgress } = usePlayback();
   const community = useCommunity();
   const commentTotal = totalComments(episode.id, community.count(episode.id));
-  const player = useVideoPlayer(episode.videoUrl, (instance) => {
+  const player = useVideoPlayer(source, (instance) => {
     instance.timeUpdateEventInterval = 0.25;
     instance.loop = loop;
   });
@@ -285,12 +311,18 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   bigPlay: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: 'rgba(14,7,10,0.45)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
   },
   failText: {
     color: colors.text,
@@ -340,10 +372,12 @@ const styles = StyleSheet.create({
   caption: {
     alignSelf: 'center',
     marginTop: 8,
-    backgroundColor: 'rgba(0,0,0,0.62)',
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    backgroundColor: 'rgba(14,7,10,0.72)',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.12)',
+    paddingHorizontal: 12,
+    paddingVertical: 5,
     maxWidth: '90%',
   },
   captionText: {

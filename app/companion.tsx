@@ -13,10 +13,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
+import { AvatarStage } from '@/components/avatar/AvatarStage';
 import { CompanionAvatar } from '@/components/CompanionButton';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors } from '@/constants/theme';
+import { useAvatar } from '@/context/Avatar';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import {
@@ -33,6 +36,7 @@ export default function CompanionScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'support' ? 'support' : 'chat';
+  const { look } = useAvatar();
   const { customerId, coins, points, streak, vipActive, taste } = useWallet();
   const { saved, entries } = usePlayback();
   const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting(mode)]);
@@ -75,15 +79,25 @@ export default function CompanionScreen() {
     <KeyboardAvoidingView
       style={styles.screen}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Ambient />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <CompanionAvatar size={40} />
+        <Pressable onPress={() => router.push('/avatar')} hitSlop={6} style={styles.avatarRing}>
+          <CompanionAvatar size={40} />
+        </Pressable>
         <View style={styles.headerCopy}>
           <Text style={styles.name}>{companionName}</Text>
-          <Text style={styles.status}>{typing ? 'typing...' : 'Your drama companion · online'}</Text>
+          <Text style={styles.status}>{typing ? 'typing...' : 'Talking with your Lama'}</Text>
         </View>
+        <Pressable onPress={() => router.push('/avatar')} hitSlop={8} style={styles.look}>
+          <Text style={styles.lookText}>Look</Text>
+        </Pressable>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close}>
           <Icon name="close" size={18} color={colors.muted} />
         </Pressable>
+      </View>
+
+      <View style={styles.lama}>
+        <AvatarStage look={look} talking={typing} interactive={false} />
       </View>
 
       <ScrollView
@@ -190,17 +204,51 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 17,
     fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  avatarRing: {
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: colors.blush,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.55,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
   },
   status: {
     color: colors.muted,
     fontSize: 12,
     marginTop: 2,
   },
+  look: {
+    borderRadius: 999,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,155,180,0.45)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  lookText: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  lama: {
+    height: 220,
+    marginHorizontal: 16,
+    marginTop: 12,
+    borderRadius: 22,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,155,180,0.32)',
+  },
   close: {
     width: 32,
     height: 32,
     borderRadius: 16,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -227,10 +275,16 @@ const styles = StyleSheet.create({
   bubbleTheirs: {
     backgroundColor: colors.card,
     borderBottomLeftRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   bubbleMine: {
     backgroundColor: colors.accent,
     borderBottomRightRadius: 6,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
   bubbleText: {
     color: colors.text,
@@ -246,8 +300,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: 'rgba(255,195,77,0.1)',
-    borderRadius: 12,
+    backgroundColor: 'rgba(246,197,107,0.1)',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(246,197,107,0.28)',
     padding: 12,
   },
   systemText: {
@@ -313,6 +369,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     backgroundColor: colors.card,
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 16,
     paddingVertical: 11,
   },

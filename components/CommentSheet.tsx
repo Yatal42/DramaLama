@@ -100,7 +100,13 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
     setReplyTo(null);
     setError('');
     const earned = wallet.rewardComment();
-    setToast(earned > 0 ? `+${earned} points for commenting` : 'Daily comment points are used up. The comment is still posted.');
+    setToast(
+      earned > 0
+        ? `+${earned} points for commenting`
+        : wallet.serverBacked
+          ? 'Comment posted.'
+          : 'Daily comment points are used up. The comment is still posted.',
+    );
   }
 
   function report(row: Row) {
@@ -248,18 +254,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.25)',
   },
   sheet: {
-    backgroundColor: colors.bgRaised,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: '#1A0C12',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderTopWidth: 1,
+    borderColor: 'rgba(255,90,140,0.35)',
     paddingTop: 8,
     height: '68%',
   },
   handle: {
     alignSelf: 'center',
-    width: 40,
+    width: 42,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colors.line,
+    backgroundColor: colors.gold,
     marginBottom: 10,
   },
   header: {

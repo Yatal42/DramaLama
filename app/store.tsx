@@ -3,10 +3,11 @@ import type { ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { Icon, type IconName } from '@/components/Icon';
-import { colors } from '@/constants/theme';
+import { colors, shadow } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
-import { coinPacks, firstPurchaseBonus, pointPacks, vipPlans, type Product } from '@/data/store';
+import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
 
 export default function StoreScreen() {
   const insets = useSafeAreaInsets();
@@ -14,23 +15,25 @@ export default function StoreScreen() {
   const { coins, points } = wallet;
 
   function buy(pack: Product) {
-    Alert.alert(
-      pack.title,
-      `${pack.price}\n\nThis demo grants it on this device. The live app charges through the App Store or Google Play, and the balance updates after the receipt is checked.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Continue',
-          onPress: () => {
-            const result = wallet.purchase(pack.id);
+    const note = wallet.serverBacked
+      ? 'The store receipt has to reach the server before the balance changes. Continuing will not add coins on this device.'
+      : demoPurchaseNote;
+    Alert.alert(pack.title, `${pack.price}\n\n${note}`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Continue',
+        onPress: () => {
+          void wallet.purchase(pack.id).then((result) => {
             Alert.alert(result.ok ? 'Purchase complete' : 'Purchase failed', result.message);
-          },
+          });
         },
-      ],
-    );
+      },
+    ]);
   }
 
   return (
+    <View style={styles.screen}>
+    <Ambient />
     <ScrollView
       style={styles.screen}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }}>
@@ -63,19 +66,24 @@ export default function StoreScreen() {
           <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
         ))}
       </Section>
-      <Section title="Points" subtitle="Get rewards and companion outfits faster" icon="points">
-        {pointPacks.map((pack) => (
-          <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
-        ))}
+      <Section
+        title="Points"
+        subtitle="Check in, claim a mission, or finish an episode. Spent on skins. Buying coins or VIP does not add points."
+        icon="points">
+        <Pressable onPress={() => router.push('/skins')} style={styles.skinsLink}>
+          <Text style={styles.skinsLinkText}>Open the skin shelf</Text>
+        </Pressable>
       </Section>
       <Pressable
         onPress={() => {
-          const result = wallet.restore();
-          Alert.alert(result.ok ? 'Restored' : 'Nothing to restore', result.message);
+          void wallet.restore().then((result) => {
+            Alert.alert(result.ok ? 'Restored' : 'Nothing to restore', result.message);
+          });
         }}>
         <Text style={styles.restore}>Restore purchases</Text>
       </Pressable>
     </ScrollView>
+    </View>
   );
 }
 
@@ -147,6 +155,8 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -154,6 +164,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 26,
     fontWeight: '900',
+    letterSpacing: -0.5,
   },
   balances: {
     flexDirection: 'row',
@@ -166,8 +177,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: colors.bgRaised,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   balanceValue: {
     color: colors.text,
@@ -205,14 +218,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.bgRaised,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.line,
     padding: 14,
   },
   packHighlight: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
+    borderColor: colors.gold,
+    backgroundColor: 'rgba(246,197,107,0.1)',
+    ...shadow.gold,
   },
   packCopy: {
     flex: 1,
@@ -232,12 +246,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
+    ...shadow.glow,
   },
   priceText: {
     color: colors.onAccent,
     fontSize: 13,
     fontWeight: '800',
+    letterSpacing: 0.2,
   },
   restore: {
     color: colors.muted,
@@ -246,7 +262,21 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 28,
   },
+  skinsLink: {
+    marginTop: 12,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accent,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  skinsLinkText: {
+    color: colors.onAccent,
+    fontSize: 13,
+    fontWeight: '800',
+  },
   pressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
 });

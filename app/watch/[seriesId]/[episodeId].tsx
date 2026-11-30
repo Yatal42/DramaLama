@@ -12,13 +12,16 @@ import { ShortPage } from '@/components/ShortPlayer';
 import { colors } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
-import { getSeries, type Episode, type Series } from '@/data/catalog';
+import { useCatalog } from '@/context/Catalog';
+import type { Episode, Series } from '@/data/catalog';
+import { goBack } from '@/lib/nav';
 import { dismissQuizPrompt, quizPromptDismissed } from '@/lib/quizSession';
 
 const speeds = [1, 1.25, 1.5, 2];
 
 export default function WatchScreen() {
   const params = useLocalSearchParams<{ seriesId: string; episodeId: string }>();
+  const { getSeries } = useCatalog();
   const show = getSeries(params.seriesId ?? '');
 
   if (!show) {
@@ -57,20 +60,21 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const [speed, setSpeed] = useState(1);
   const [muted, setMuted] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [suppressed, setSuppressed] = useState<string | null>(null);
+  const [paywallFor, setPaywallFor] = useState<string | null>(null);
   const [quizOpen, setQuizOpen] = useState(false);
   const [justUnlocked, setJustUnlocked] = useState(false);
   const current = show.episodes[index];
   const locked = !wallet.canWatch(show, current);
-  const paywallVisible = locked && suppressed !== current.id;
+  const paywallVisible = locked && paywallFor === current.id;
 
   function maybeAutoUnlock(episode: Episode) {
     if (wallet.canWatch(show, episode)) return;
     if (!wallet.autoUnlock || wallet.coins < show.coinPrice) return;
     if (autoTried.current === episode.id) return;
     autoTried.current = episode.id;
-    const result = wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`);
-    if (result.ok) setJustUnlocked(true);
+    void wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`).then((result) => {
+      if (result.ok) setJustUnlocked(true);
+    });
   }
 
   function jumpTo(target: number, animated: boolean) {
@@ -155,6 +159,19 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
         />
       ) : null}
 
+      {locked && !paywallVisible ? (
+        <View pointerEvents="box-none" style={styles.lockOverlay}>
+          <View style={styles.lockCard}>
+            <Icon name="lock" size={28} color={colors.gold} />
+            <Text style={styles.lockTitle}>Episode {current.number} is locked</Text>
+            <Text style={styles.lockBody}>{show.coinPrice} coins · you have {wallet.coins}</Text>
+            <Pressable onPress={() => setPaywallFor(current.id)} style={styles.finaleButton}>
+              <Text style={styles.finaleButtonText}>Pay {show.coinPrice} coins to watch</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
       <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
         <Pressable onPress={goBack} hitSlop={10} style={styles.topButton}>
           <Icon name="back" size={20} color={colors.text} />
@@ -179,17 +196,6 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
           <Text style={styles.speedText}>{speed}x</Text>
         </Pressable>
       </View>
-
-      {locked && !paywallVisible ? (
-        <View style={styles.lockOverlay}>
-          <Icon name="lock" size={28} color={colors.gold} />
-          <Text style={styles.lockTitle}>Episode {current.number} is locked</Text>
-          <Text style={styles.lockBody}>{show.coinPrice} coins · you have {wallet.coins}</Text>
-          <Pressable onPress={() => setSuppressed(null)} style={styles.finaleButton}>
-            <Text style={styles.finaleButtonText}>Unlock episode</Text>
-          </Pressable>
-        </View>
-      ) : null}
 
       {justUnlocked ? (
         <View pointerEvents="none" style={styles.unlocked}>
@@ -222,9 +228,9 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
         show={show}
         episode={current}
         visible={paywallVisible}
-        onClose={() => setSuppressed(current.id)}
+        onClose={() => setPaywallFor(null)}
         onUnlocked={() => {
-          setSuppressed(current.id);
+          setPaywallFor(null);
           setJustUnlocked(true);
         }}
       />
@@ -274,14 +280,6 @@ function EpisodeInfo({
   );
 }
 
-function goBack() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/');
-  }
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -292,6 +290,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
+    zIndex: 3,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -418,11 +417,18 @@ const styles = StyleSheet.create({
   },
   lockOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
     padding: 24,
+    zIndex: 1,
+  },
+  lockCard: {
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    borderRadius: 16,
+    paddingHorizontal: 22,
+    paddingVertical: 18,
   },
   lockTitle: {
     color: colors.text,

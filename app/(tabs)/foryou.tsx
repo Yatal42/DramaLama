@@ -7,13 +7,15 @@ import { EpisodeSheet } from '@/components/EpisodeSheet';
 import { Icon } from '@/components/Icon';
 import { ShortPage } from '@/components/ShortPlayer';
 import { colors } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
-import { hideMature, trending, type Series } from '@/data/catalog';
+import { type Series } from '@/data/catalog';
 import { openEpisode } from '@/lib/nav';
 
 export default function ForYouScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
+  const { hideMature, trending } = useCatalog();
   const feed = hideMature(trending, wallet.matureFilter);
   const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
@@ -131,7 +133,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.35)',
+    backgroundColor: 'rgba(14,7,10,0.42)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -139,7 +143,8 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 17,
     fontWeight: '800',
-    textShadowColor: 'rgba(0,0,0,0.6)',
+    letterSpacing: 0.8,
+    textShadowColor: 'rgba(14,7,10,0.8)',
     textShadowRadius: 8,
   },
   tags: {
@@ -153,10 +158,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     fontSize: 11,
     fontWeight: '800',
-    borderRadius: 4,
+    letterSpacing: 0.4,
+    borderRadius: 999,
     overflow: 'hidden',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   tag: {
     color: 'rgba(255,255,255,0.85)',
@@ -165,10 +171,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '900',
-    textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowRadius: 8,
+    letterSpacing: -0.4,
+    textShadowColor: 'rgba(14,7,10,0.85)',
+    textShadowRadius: 10,
   },
   synopsis: {
     color: 'rgba(255,255,255,0.85)',
@@ -181,9 +188,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
+    backgroundColor: 'rgba(14,7,10,0.4)',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.22)',
+    paddingHorizontal: 14,
     paddingVertical: 10,
   },
   ctaText: {
@@ -193,6 +202,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pressed: {
-    opacity: 0.75,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
   },
 });

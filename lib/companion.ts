@@ -1,4 +1,4 @@
-import { seriesList, trending, type Series } from '@/data/catalog';
+import { getLiveSeries, type Series } from '@/data/catalog';
 
 export const companionName = 'Lama';
 
@@ -49,10 +49,12 @@ export function greeting(mode: 'chat' | 'support'): ChatMessage {
 
 function recommend(context: CompanionContext) {
   const known = new Set([...context.savedIds, ...context.watchedIds]);
-  const favoriteGenres = seriesList
+  const list = getLiveSeries();
+  const ranked = [...list].sort((a, b) => b.views - a.views);
+  const favoriteGenres = list
     .filter((show) => known.has(show.id))
     .map((show) => show.genre);
-  const fresh = trending.filter((show) => !context.watchedIds.includes(show.id));
+  const fresh = ranked.filter((show) => !context.watchedIds.includes(show.id));
   const matching = fresh.filter(
     (show) =>
       context.tasteGenres.includes(show.genre) ||
@@ -60,7 +62,7 @@ function recommend(context: CompanionContext) {
       favoriteGenres.includes(show.genre),
   );
   const picks = [...matching, ...fresh.filter((show) => !matching.includes(show))].slice(0, 3);
-  return picks.length > 0 ? picks : trending.slice(0, 3);
+  return picks.length > 0 ? picks : ranked.slice(0, 3);
 }
 
 function matches(text: string, words: string[]) {
@@ -94,7 +96,7 @@ export function reply(input: string, context: CompanionContext): ChatMessage[] {
     return [
       message(
         'companion',
-        `You have ${context.points} points and a ${context.streak}-day streak. Check in every day on Profile for bonus coins, with extra on day 7. Comments, likes, shares, the taste quiz, and missions earn points.`,
+        `You have ${context.points} points and a ${context.streak}-day streak. Check in on Profile for points, with extra on day 7. Missions and finished episodes also earn points. Spend them on skins. Coins unlock episodes.`,
       ),
     ];
   }

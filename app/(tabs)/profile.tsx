@@ -1,32 +1,65 @@
 import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { CompanionButton } from '@/components/CompanionButton';
 import { Icon, type IconName } from '@/components/Icon';
-import { colors } from '@/constants/theme';
+import { colors, gradients, shadow } from '@/constants/theme';
+import { useAvatar } from '@/context/Avatar';
+import { useInventory } from '@/context/Inventory';
 import { usePlayback } from '@/context/Playback';
-import { checkInCoins, streakBonusCoins, useWallet } from '@/context/Wallet';
+import { useWallet } from '@/context/Wallet';
+import { accessoryLabels, hairLabels } from '@/lib/avatar';
+import {
+  firstSkinHint,
+  missionClaimablePoints,
+  missionReadyCount,
+  sortMissions,
+  streakDayInWeek,
+  streakHookCopy,
+} from '@/lib/loop';
 import { buildMissions } from '@/lib/missions';
+import { checkInPoints, checkInPayout, streakBonusPoints } from '@/lib/rewards';
+import { equippedNames } from '@/lib/skins';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
+  const inventory = useInventory();
+  const { look } = useAvatar();
   const { entries } = usePlayback();
   const [reward, setReward] = useState('');
+  const [claiming, setClaiming] = useState('');
   const [copied, setCopied] = useState(false);
-  const missions = buildMissions({
+  const missions = sortMissions(
+    buildMissions({
+      checkedInToday: wallet.checkedInToday,
+      commentsToday: wallet.commentsToday,
+      entries,
+      claimed: wallet.claimedMissions,
+    }),
+  );
+  const readyCount = missionReadyCount(missions);
+  const claimable = missionClaimablePoints(missions);
+  const dayInWeek = streakDayInWeek(wallet.streak, wallet.checkedInToday);
+  const payout = checkInPayout(wallet.checkedInToday ? wallet.streak : wallet.streak + 1);
+  const streakCopy = streakHookCopy({
+    streak: wallet.streak,
     checkedInToday: wallet.checkedInToday,
-    commentsToday: wallet.commentsToday,
-    entries,
+    dayInWeek,
   });
-
-  const dayInWeek = wallet.streak === 0 ? 0 : ((wallet.streak - 1) % 7) + 1;
+  const lookNames = equippedNames(inventory.equipped);
+  const lookPride = lookNames.length > 0 ? lookNames.join(' · ') : 'Nothing equipped yet';
+  const pacing = firstSkinHint(wallet.points, inventory.owned.length);
 
   return (
     <View style={styles.screen}>
+      <Ambient />
       <ScrollView contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 110 }}>
         <Text style={styles.title}>Profile</Text>
 
@@ -61,6 +94,7 @@ export default function ProfileScreen() {
         </View>
 
         <Pressable onPress={() => router.push('/wallet')} style={styles.wallet}>
+          <LinearGradient colors={gradients.velvet} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
           <View style={styles.walletHeader}>
             <Text style={styles.cardTitle}>My wallet</Text>
             <Pressable onPress={() => router.push('/store')} hitSlop={8} style={styles.storeLink}>
@@ -85,23 +119,39 @@ export default function ProfileScreen() {
             <Text style={styles.cardTitle}>Daily check-in</Text>
             <View style={styles.streak}>
               <Icon name="flame" size={14} color={colors.gold} />
-              <Text style={styles.streakText}>{wallet.streak}-day streak</Text>
+              <Text style={styles.streakText}>
+                {wallet.streak > 0 ? `${wallet.streak}-day streak` : 'Start a streak'}
+              </Text>
             </View>
           </View>
+          <Text style={styles.streakHook}>{streakCopy}</Text>
           <View style={styles.days}>
             {Array.from({ length: 7 }, (_, index) => {
               const day = index + 1;
               const done = day <= dayInWeek;
+              const next = !wallet.checkedInToday && day === dayInWeek + 1;
               return (
                 <View key={day} style={styles.day}>
-                  <View style={[styles.dayDot, done && styles.dayDotDone, day === 7 && styles.dayDotBonus]}>
+                  <View
+                    style={[
+                      styles.dayDot,
+                      done && styles.dayDotDone,
+                      next && styles.dayDotNext,
+                      day === 7 && styles.dayDotBonus,
+                    ]}>
                     {done ? (
                       <Icon name="check" size={14} color={colors.onAccent} />
                     ) : (
-                      <Icon name={day === 7 ? 'gift' : 'points'} size={14} color={day === 7 ? colors.gold : colors.faint} />
+                      <Icon
+                        name={day === 7 ? 'gift' : 'points'}
+                        size={14}
+                        color={day === 7 ? colors.gold : next ? colors.accent : colors.faint}
+                      />
                     )}
                   </View>
-                  <Text style={styles.dayLabel}>+{day === 7 ? checkInCoins + streakBonusCoins : checkInCoins}</Text>
+                  <Text style={[styles.dayLabel, next && styles.dayLabelNext, day === 7 && styles.dayLabelBonus]}>
+                    +{day === 7 ? checkInPoints + streakBonusPoints : checkInPoints}
+                  </Text>
                 </View>
               );
             })}
@@ -109,50 +159,152 @@ export default function ProfileScreen() {
           <Pressable
             disabled={wallet.checkedInToday}
             onPress={() => {
-              const earned = wallet.checkIn();
-              if (earned > 0) setReward(`+${earned} coins. Come back tomorrow to keep your streak.`);
+              void wallet.checkIn().then((result) => {
+                if (result.earned > 0) {
+                  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                  setReward(`+${result.earned} · balance ${result.points}. Come back tomorrow or the streak resets.`);
+                }
+              });
             }}
             style={({ pressed }) => [
               styles.checkIn,
               wallet.checkedInToday && styles.checkInDone,
               pressed && styles.pressed,
             ]}>
-            <Text style={styles.checkInText}>
-              {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInCoins} coins`}
+            {wallet.checkedInToday ? null : (
+              <LinearGradient
+                colors={gradients.accent}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
+            <Text style={[styles.checkInText, wallet.checkedInToday && styles.checkInTextDone]}>
+              {wallet.checkedInToday ? 'Checked in · streak safe for today' : `Check in · +${payout} points`}
             </Text>
           </Pressable>
-          {reward ? <Text style={styles.reward}>{reward}</Text> : null}
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Missions</Text>
+          <View style={styles.walletHeader}>
+            <Text style={styles.cardTitle}>Missions</Text>
+            {readyCount > 0 ? (
+              <Text style={styles.missionReadyBadge}>
+                {readyCount} ready · +{claimable}
+              </Text>
+            ) : (
+              <Text style={styles.missionQuiet}>Once a day each</Text>
+            )}
+          </View>
+          <Text style={styles.missionHint}>
+            {readyCount > 0
+              ? 'Tap Claim — points land now, then spend them on skins.'
+              : 'Finish a goal, then Claim. Watching still comes first.'}
+          </Text>
           {missions.map((mission) => {
-            const done = mission.progress >= mission.goal;
+            const ready = mission.progress >= mission.goal && !mission.claimed;
             return (
-              <View key={mission.title} style={styles.mission}>
-                <View style={[styles.missionIcon, done && styles.missionIconDone]}>
-                  <Icon name={done ? 'check' : 'mission'} size={16} color={done ? colors.onAccent : colors.accent} />
+              <View key={mission.id} style={[styles.mission, ready && styles.missionReady]}>
+                <View
+                  style={[
+                    styles.missionIcon,
+                    mission.claimed && styles.missionIconDone,
+                    ready && styles.missionIconReady,
+                  ]}>
+                  <Icon
+                    name={mission.claimed ? 'check' : ready ? 'gift' : 'mission'}
+                    size={16}
+                    color={mission.claimed || ready ? colors.onAccent : colors.accent}
+                  />
                 </View>
                 <View style={styles.missionCopy}>
                   <Text style={styles.missionTitle}>{mission.title}</Text>
+                  <Text style={styles.missionProgress}>
+                    {mission.claimed
+                      ? `${mission.progress}/${mission.goal} · +${mission.reward} collected`
+                      : ready
+                        ? `Done · claim +${mission.reward}`
+                        : `${mission.progress}/${mission.goal}`}
+                  </Text>
                   <View style={styles.track}>
                     <View style={[styles.fill, { width: `${(mission.progress / mission.goal) * 100}%` }]} />
                   </View>
                 </View>
-                <Text style={styles.missionReward}>
-                  {done ? 'Done' : `+${mission.reward}`}
-                </Text>
+                {mission.claimed ? (
+                  <Text style={styles.missionReward}>Claimed</Text>
+                ) : ready ? (
+                  <Pressable
+                    disabled={claiming === mission.id}
+                    onPress={() => {
+                      setClaiming(mission.id);
+                      void wallet.claimMission(mission.id, mission.reward, mission.title).then((result) => {
+                        setClaiming('');
+                        if (result.earned > 0) {
+                          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                          setReward(`+${result.earned} claimed · you have ${result.points}`);
+                        }
+                      });
+                    }}
+                    style={({ pressed }) => [styles.claim, pressed && styles.pressed]}>
+                    <LinearGradient
+                      colors={gradients.accent}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                    />
+                    <Text style={styles.claimText}>{claiming === mission.id ? '...' : `Claim +${mission.reward}`}</Text>
+                  </Pressable>
+                ) : (
+                  <Text style={styles.missionReward}>+{mission.reward}</Text>
+                )}
               </View>
             );
           })}
+          {reward ? <Text style={styles.reward}>{reward}</Text> : null}
         </View>
 
+        <Pressable
+          onPress={() => router.push('/skins')}
+          style={[styles.card, lookNames.length > 0 && styles.lookCardOn]}>
+          <View style={styles.walletHeader}>
+            <Text style={styles.cardTitle}>Your look</Text>
+            <Text style={styles.lookCta}>{lookNames.length > 0 ? 'Show off · skins' : 'Open skins'}</Text>
+          </View>
+          <View style={styles.lookRow}>
+            <View style={[styles.swatch, { backgroundColor: look.skin }]} />
+            <View style={[styles.swatch, { backgroundColor: look.hairColor }]} />
+            <View style={[styles.swatch, { backgroundColor: look.cloth }]} />
+            <Text style={styles.lookText}>{lookPride}</Text>
+          </View>
+          <Text style={styles.lookMeta}>
+            {hairLabels[look.hair]} · {accessoryLabels[look.accessory]} · {wallet.points} points
+          </Text>
+          {pacing ? <Text style={styles.pacing}>{pacing}</Text> : null}
+        </Pressable>
+
         <View style={styles.menu}>
-          <MenuRow icon="store" label="Store" detail="Coins, VIP, points" onPress={() => router.push('/store')} />
-          <MenuRow icon="preferences" label="My preferences" detail="Genres and tropes you love" onPress={() => router.push('/preferences')} />
+          <MenuRow icon="sparkles" label="Skins" detail="Spend points on looks" onPress={() => router.push('/skins')} />
+          <MenuRow icon="store" label="Store" detail="Coins and VIP" onPress={() => router.push('/store')} />
+          <MenuRow
+            icon="preferences"
+            label="My preferences"
+            detail="Genres and tropes you love"
+            onPress={() => router.push('/preferences')}
+          />
           <MenuRow icon="edit" label="Edit details" detail="Name, email, photo" onPress={() => router.push('/account')} />
-          <MenuRow icon="settings" label="Settings" detail="Notifications, auto-unlock, privacy" onPress={() => router.push('/settings')} />
-          <MenuRow icon="support" label="Support" detail="Chat with Lama, FAQ, and policies" onPress={() => router.push('/support')} last />
+          <MenuRow
+            icon="settings"
+            label="Settings"
+            detail="Notifications, auto-unlock, privacy"
+            onPress={() => router.push('/settings')}
+          />
+          <MenuRow
+            icon="support"
+            label="Support"
+            detail="Chat with Lama, FAQ, and policies"
+            onPress={() => router.push('/support')}
+            last
+          />
         </View>
       </ScrollView>
       <CompanionButton />
@@ -204,6 +356,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '900',
+    letterSpacing: -0.6,
     paddingHorizontal: 16,
     marginBottom: 14,
   },
@@ -219,6 +372,13 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: colors.blush,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.55,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
   avatarLetter: {
     color: colors.onAccent,
@@ -255,6 +415,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 16,
     paddingVertical: 8,
+    ...shadow.glow,
   },
   signInText: {
     color: colors.onAccent,
@@ -265,10 +426,11 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 18,
     backgroundColor: colors.bgRaised,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 16,
     borderWidth: 1,
-    borderColor: colors.accentSoft,
+    borderColor: 'rgba(246,197,107,0.35)',
+    overflow: 'hidden',
   },
   walletHeader: {
     flexDirection: 'row',
@@ -312,8 +474,49 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     backgroundColor: colors.bgRaised,
-    borderRadius: 16,
+    borderRadius: 20,
     padding: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  lookCardOn: {
+    borderColor: 'rgba(255,59,120,0.45)',
+  },
+  lookRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  swatch: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  lookText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '700',
+    flex: 1,
+  },
+  lookMeta: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 8,
+  },
+  lookCta: {
+    color: colors.accent,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  pacing: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 10,
+    lineHeight: 17,
   },
   streak: {
     flexDirection: 'row',
@@ -324,6 +527,12 @@ const styles = StyleSheet.create({
     color: colors.gold,
     fontSize: 13,
     fontWeight: '800',
+  },
+  streakHook: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 8,
   },
   days: {
     flexDirection: 'row',
@@ -344,6 +553,15 @@ const styles = StyleSheet.create({
   },
   dayDotDone: {
     backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.7,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
+  },
+  dayDotNext: {
+    borderWidth: 1.5,
+    borderColor: colors.accent,
   },
   dayDotBonus: {
     borderWidth: 1,
@@ -354,20 +572,32 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
+  dayLabelNext: {
+    color: colors.accent,
+  },
+  dayLabelBonus: {
+    color: colors.gold,
+  },
   checkIn: {
     marginTop: 14,
-    backgroundColor: colors.accent,
     borderRadius: 999,
-    paddingVertical: 12,
+    paddingVertical: 13,
     alignItems: 'center',
+    overflow: 'hidden',
   },
   checkInDone: {
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   checkInText: {
     color: colors.onAccent,
     fontSize: 15,
     fontWeight: '800',
+    letterSpacing: 0.2,
+  },
+  checkInTextDone: {
+    color: colors.muted,
   },
   reward: {
     color: colors.gold,
@@ -381,6 +611,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     marginTop: 14,
+    borderRadius: 14,
+    padding: 2,
+  },
+  missionReady: {
+    backgroundColor: 'rgba(255,59,120,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,59,120,0.35)',
+    padding: 10,
+    marginHorizontal: -2,
   },
   missionIcon: {
     width: 34,
@@ -393,13 +632,48 @@ const styles = StyleSheet.create({
   missionIconDone: {
     backgroundColor: colors.accent,
   },
+  missionIconReady: {
+    backgroundColor: colors.accent,
+  },
   missionCopy: {
     flex: 1,
+  },
+  missionHint: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  missionReadyBadge: {
+    color: colors.gold,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  missionQuiet: {
+    color: colors.faint,
+    fontSize: 12,
+    fontWeight: '700',
   },
   missionTitle: {
     color: colors.text,
     fontSize: 14,
     fontWeight: '700',
+  },
+  missionProgress: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  claim: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    overflow: 'hidden',
+    ...shadow.glow,
+  },
+  claimText: {
+    color: colors.onAccent,
+    fontSize: 12,
+    fontWeight: '800',
   },
   track: {
     height: 4,
@@ -424,8 +698,10 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 12,
     backgroundColor: colors.bgRaised,
-    borderRadius: 16,
+    borderRadius: 20,
     paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   menuRow: {
     flexDirection: 'row',
@@ -451,6 +727,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   pressed: {
-    opacity: 0.75,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
 });

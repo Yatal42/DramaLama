@@ -76,7 +76,9 @@ function RailButton({ icon, label, color = colors.text, onPress }: RailButtonPro
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-      <Icon name={icon} size={30} color={color} />
+      <View style={styles.orb}>
+        <Icon name={icon} size={24} color={color} />
+      </View>
       <Text style={styles.label}>{label}</Text>
     </Pressable>
   );
@@ -91,6 +93,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     minWidth: 52,
+  },
+  orb: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(14,7,10,0.38)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.2)',
   },
   label: {
     color: colors.text,

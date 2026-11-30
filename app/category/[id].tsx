@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, spacing } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
-import { categories, getCategory, hideMature, tagsIn, type Series } from '@/data/catalog';
-import { openCategory, openSearch, openSeries } from '@/lib/nav';
+import { type Series } from '@/data/catalog';
+import { goBack, openCategory, openSearch, openSeries } from '@/lib/nav';
 import { formatCount, seriesCount } from '@/lib/time';
 
 const sorts = [
@@ -27,6 +28,7 @@ type SortId = (typeof sorts)[number]['id'];
 export default function CategoryScreen() {
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { categories, getCategory, hideMature, matchesTags, tagsIn } = useCatalog();
   const category = getCategory(id ?? '');
   const wallet = useWallet();
   const [sort, setSort] = useState<SortId>('popular');
@@ -42,9 +44,9 @@ export default function CategoryScreen() {
     if (!category) return [];
     const compare = sorts.find((item) => item.id === sort)?.compare ?? sorts[0].compare;
     return hideMature([...category.series], wallet.matureFilter)
-      .filter((item) => selectedTags.length === 0 || selectedTags.every((tag) => item.tags.includes(tag)))
+      .filter((item) => matchesTags(item, selectedTags))
       .sort(compare);
-  }, [category, selectedTags, sort, wallet.matureFilter]);
+  }, [category, hideMature, matchesTags, selectedTags, sort, wallet.matureFilter]);
   const gridWidth = width > 0 ? (width - spacing.screen * 2 - spacing.gap * 2) / 3 : 0;
 
   if (!category) {
@@ -163,14 +165,6 @@ export default function CategoryScreen() {
       </View>
     </View>
   );
-}
-
-function goBack() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/');
-  }
 }
 
 const styles = StyleSheet.create({

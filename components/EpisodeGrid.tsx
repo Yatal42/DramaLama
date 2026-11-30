@@ -124,13 +124,16 @@ const styles = StyleSheet.create({
     height: 3,
     borderRadius: 2,
     backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.8,
+    shadowRadius: 4,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
   tile: {
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: colors.card,
     alignItems: 'center',
     justifyContent: 'center',
@@ -143,9 +146,14 @@ const styles = StyleSheet.create({
   tileCurrent: {
     borderColor: colors.accent,
     backgroundColor: colors.accentSoft,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   tileLocked: {
-    backgroundColor: '#12121A',
+    backgroundColor: '#140910',
+    borderColor: 'rgba(246,197,107,0.28)',
   },
   lock: {
     position: 'absolute',

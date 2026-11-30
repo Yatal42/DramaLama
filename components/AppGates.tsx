@@ -1,40 +1,25 @@
+import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { RewardToast } from '@/components/RewardToast';
 import { colors } from '@/constants/theme';
-import { usePlayback } from '@/context/Playback';
 import { useWallet, welcomeCoins } from '@/context/Wallet';
-import { buildMissions } from '@/lib/missions';
 
 export function AppGates({ children }: { children: ReactNode }) {
   const wallet = useWallet();
-  const { entries } = usePlayback();
   const routed = useRef(false);
-  const { ready, checkedInToday, commentsToday, claimMission, celebration, clearCelebration, ageConfirmed, welcomed } =
-    wallet;
-  const missionKey = buildMissions({
-    checkedInToday,
-    commentsToday,
-    entries,
-  })
-    .map((mission) => `${mission.id}:${mission.progress}`)
-    .join('|');
-
-  useEffect(() => {
-    if (!ready) return;
-    for (const mission of buildMissions({
-      checkedInToday,
-      commentsToday,
-      entries,
-    })) {
-      if (mission.progress >= mission.goal) claimMission(mission.id, mission.reward, mission.title);
-    }
-  }, [checkedInToday, claimMission, commentsToday, entries, missionKey, ready]);
+  const buzzed = useRef<string | undefined>(undefined);
+  const { ready, celebration, clearCelebration, ageConfirmed, welcomed } = wallet;
 
   useEffect(() => {
     if (!celebration) return;
-    const handle = setTimeout(() => clearCelebration(), 2600);
+    if (buzzed.current !== celebration) {
+      buzzed.current = celebration;
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    }
+    const handle = setTimeout(() => clearCelebration(), 2800);
     return () => clearTimeout(handle);
   }, [celebration, clearCelebration]);
 
@@ -87,11 +72,7 @@ export function AppGates({ children }: { children: ReactNode }) {
           </View>
         </View>
       </Modal>
-      {wallet.celebration ? (
-        <View pointerEvents="none" style={styles.toast}>
-          <Text style={styles.toastText}>{wallet.celebration}</Text>
-        </View>
-      ) : null}
+      {wallet.celebration ? <RewardToast message={wallet.celebration} /> : null}
     </>
   );
 }
@@ -112,7 +93,7 @@ const styles = StyleSheet.create({
   },
   scrim: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
@@ -120,21 +101,24 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     backgroundColor: colors.bgRaised,
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 24,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: 'rgba(246,197,107,0.38)',
   },
   kicker: {
     color: colors.gold,
     fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 1.4,
     textTransform: 'uppercase',
   },
   cardTitle: {
     color: colors.text,
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: '900',
-    marginTop: 4,
+    letterSpacing: -0.4,
+    marginTop: 6,
   },
   cardBody: {
     color: colors.muted,
@@ -146,9 +130,13 @@ const styles = StyleSheet.create({
     marginTop: 18,
     backgroundColor: colors.accent,
     borderRadius: 999,
-    paddingVertical: 13,
+    paddingVertical: 14,
     paddingHorizontal: 18,
     alignItems: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
   primaryText: {
     color: colors.onAccent,
@@ -164,23 +152,5 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 14,
     fontWeight: '700',
-  },
-  toast: {
-    position: 'absolute',
-    left: 20,
-    right: 20,
-    bottom: 96,
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderWidth: 1,
-    borderColor: colors.gold,
-  },
-  toastText: {
-    color: colors.gold,
-    fontSize: 14,
-    fontWeight: '800',
-    textAlign: 'center',
   },
 });

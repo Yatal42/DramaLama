@@ -11,25 +11,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { CategoryTile } from '@/components/CategoryTile';
 import { CompanionButton } from '@/components/CompanionButton';
 import { Icon } from '@/components/Icon';
 import { BadgeTag, Poster } from '@/components/Poster';
-import { colors, gradients, spacing } from '@/constants/theme';
+import { colors, gradients, shadow, spacing } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
-import {
-  allGenres,
-  categories,
-  featured,
-  fresh,
-  genres,
-  getSeries,
-  hideMature,
-  seriesList,
-  trending,
-  type Series,
-} from '@/data/catalog';
+import { type Series } from '@/data/catalog';
 import { recommendedSeries, seriesIdFromEpisode } from '@/lib/recommend';
 import { openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { formatCount } from '@/lib/time';
@@ -39,11 +30,12 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const { entries, liked } = usePlayback();
   const wallet = useWallet();
+  const { allGenres, categories, featured, fresh, genres, getSeries, hideMature, seriesList, trending } = useCatalog();
   const [frameWidth, setFrameWidth] = useState(() => Math.min(width, 480));
   const [genre, setGenre] = useState(allGenres);
   const visibleCatalog = useMemo(
     () => hideMature(seriesList, wallet.matureFilter),
-    [wallet.matureFilter],
+    [hideMature, seriesList, wallet.matureFilter],
   );
   const shows = useMemo(
     () => (genre === allGenres ? visibleCatalog : visibleCatalog.filter((item) => item.genre === genre)),
@@ -52,7 +44,7 @@ export default function HomeScreen() {
   const finishedIds = useMemo(() => {
     const ids = new Set(
       wallet.finishedEpisodes.flatMap((episodeId) => {
-        const seriesId = seriesIdFromEpisode(episodeId);
+        const seriesId = seriesIdFromEpisode(episodeId, seriesList);
         return seriesId ? [seriesId] : [];
       }),
     );
@@ -62,17 +54,18 @@ export default function HomeScreen() {
       if (last && last.id === entry.episodeId) ids.add(entry.seriesId);
     }
     return [...ids];
-  }, [entries, wallet.finishedEpisodes]);
+  }, [entries, getSeries, seriesList, wallet.finishedEpisodes]);
   const recommended = useMemo(
     () =>
       recommendedSeries({
+        series: seriesList,
         taste: wallet.taste,
         personalization: wallet.personalization,
         hideMatureContent: wallet.matureFilter,
         finishedIds,
         likedEpisodeIds: liked,
       }),
-    [finishedIds, liked, wallet.matureFilter, wallet.personalization, wallet.taste],
+    [finishedIds, liked, seriesList, wallet.matureFilter, wallet.personalization, wallet.taste],
   );
   const continuing = entries.flatMap((entry) => {
     const show = getSeries(entry.seriesId);
@@ -84,6 +77,7 @@ export default function HomeScreen() {
     <View
       style={styles.screen}
       onLayout={(event) => setFrameWidth(event.nativeEvent.layout.width)}>
+      <Ambient />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 6, paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}>
@@ -256,6 +250,7 @@ export default function HomeScreen() {
 
 function HeroCarousel({ width }: { width: number }) {
   const { matureFilter } = useWallet();
+  const { featured, hideMature } = useCatalog();
   const slides = hideMature(featured, matureFilter);
   const { getProgress, isSaved, toggleSaved } = usePlayback();
   const listRef = useRef<FlatList<Series>>(null);
@@ -302,10 +297,7 @@ function HeroCarousel({ width }: { width: number }) {
                   showBadge={false}
                   showMeta={false}
                   style={{ height: cardHeight }}>
-                  <LinearGradient
-                    colors={['rgba(8,8,12,0)', 'rgba(8,8,12,0.9)']}
-                    style={styles.heroFade}
-                  />
+                  <LinearGradient colors={gradients.heroFade} style={styles.heroFade} />
                   <View style={styles.heroCopy}>
                     <View style={styles.heroTags}>
                       {item.badge ? <BadgeTag badge={item.badge} style={styles.heroBadge} /> : null}
@@ -433,19 +425,23 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 26,
     fontWeight: '900',
-    letterSpacing: -0.5,
+    letterSpacing: -1,
   },
   brandAccent: {
     color: colors.accent,
+    textShadowColor: colors.glow,
+    textShadowRadius: 12,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: colors.card,
+    backgroundColor: 'rgba(39,20,28,0.85)',
     borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.line,
     paddingHorizontal: 12,
-    height: 34,
+    height: 36,
     minWidth: 140,
   },
   searchText: {
@@ -491,15 +487,16 @@ const styles = StyleSheet.create({
   },
   heroBadge: {
     position: 'relative',
-    borderRadius: 6,
   },
   heroStat: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    borderRadius: 6,
-    paddingHorizontal: 7,
+    backgroundColor: 'rgba(14,7,10,0.45)',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.16)',
+    paddingHorizontal: 8,
     paddingVertical: 3,
   },
   heroStatText: {
@@ -509,8 +506,9 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     color: colors.text,
-    fontSize: 30,
+    fontSize: 32,
     fontWeight: '900',
+    letterSpacing: -0.8,
   },
   heroTagline: {
     color: 'rgba(255,255,255,0.82)',
@@ -526,6 +524,8 @@ const styles = StyleSheet.create({
   },
   heroPlayWrap: {
     flex: 1,
+    borderRadius: 999,
+    ...shadow.glow,
   },
   heroPlay: {
     width: '100%',
@@ -545,7 +545,9 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.16)',
+    backgroundColor: 'rgba(14,7,10,0.35)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -564,6 +566,10 @@ const styles = StyleSheet.create({
   dotActive: {
     width: 18,
     backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.9,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 0 },
   },
   section: {
     marginTop: 22,
@@ -579,6 +585,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 19,
     fontWeight: '800',
+    letterSpacing: -0.3,
   },
   row: {
     paddingHorizontal: spacing.screen,
@@ -615,6 +622,9 @@ const styles = StyleSheet.create({
   continueFill: {
     height: '100%',
     backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.8,
+    shadowRadius: 6,
   },
   rankCard: {
     width: 128,
@@ -631,11 +641,14 @@ const styles = StyleSheet.create({
     fontSize: 54,
     fontWeight: '900',
     fontStyle: 'italic',
-    textShadowColor: 'rgba(0,0,0,0.85)',
-    textShadowRadius: 10,
+    letterSpacing: -2,
+    textShadowColor: 'rgba(40,6,16,0.95)',
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 8,
   },
   rankNumberTop: {
     color: colors.gold,
+    textShadowColor: 'rgba(246,197,107,0.75)',
   },
   wideCard: {
     width: 220,
@@ -661,11 +674,19 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   chipSelected: {
     backgroundColor: colors.accent,
+    borderColor: colors.blush,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.55,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
   },
   chipLabel: {
     color: colors.muted,
@@ -683,6 +704,7 @@ const styles = StyleSheet.create({
     rowGap: 16,
   },
   pressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.97 }],
+    opacity: 0.92,
   },
 });

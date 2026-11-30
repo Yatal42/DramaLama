@@ -39,9 +39,11 @@ export function CategoryTile({ category, style }: CategoryTileProps) {
 
 const styles = StyleSheet.create({
   tile: {
-    height: 84,
-    borderRadius: 12,
+    height: 92,
+    borderRadius: 16,
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.16)',
   },
   cover: {
     position: 'absolute',
@@ -61,6 +63,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     fontWeight: '900',
+    letterSpacing: -0.3,
   },
   count: {
     color: 'rgba(255,255,255,0.8)',
@@ -69,6 +72,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   pressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.97 }],
+    opacity: 0.94,
   },
 });

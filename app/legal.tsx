@@ -9,9 +9,9 @@ const pages = {
     title: 'FAQ',
     body: `The first episodes of a series are free. Later episodes unlock with coins, VIP, or a rewarded ad.
 
-Coins come from the welcome gift, daily check-in, and coin packs. Points come from comments, likes, shares, missions, and the taste quiz.
+Coins unlock episodes. They come from the welcome gift and coin packs. Points are the skin currency. Check-in, missions, and finished episodes grant them. The store does not sell points.
 
-Check in once each day. Miss a day and the streak starts over. Day 7 pays extra coins.
+Check in once each day. Miss a day and the streak starts over. Day 7 pays extra points.
 
 VIP unlocks every episode until it renews. Restore it from Settings if this device already bought it.
 

@@ -9,6 +9,7 @@ export default function AccountScreen() {
   const wallet = useWallet();
   const [name, setName] = useState(wallet.displayName);
   const [email, setEmail] = useState(wallet.email);
+  const [password, setPassword] = useState('');
 
   function save() {
     if (email.trim() && !email.includes('@')) {
@@ -16,21 +17,27 @@ export default function AccountScreen() {
       return;
     }
     wallet.updateProfile({ displayName: name, email, avatarColor: wallet.avatarColor });
-    Alert.alert('Saved', 'Your details are updated on this device.');
+    Alert.alert('Saved', wallet.serverBacked ? 'Your details were sent to your account.' : 'Your details are updated on this device.');
   }
 
-  function link(provider: SignInProvider) {
+  async function link(provider: SignInProvider) {
     if (provider === 'email') {
       if (!email.includes('@')) {
         Alert.alert('Add an email', 'Type an email above, then link email sign-in.');
         return;
       }
-      wallet.linkAccount('email', { name, email });
+      const result = await wallet.linkAccount('email', {
+        name,
+        email,
+        password: wallet.serverBacked ? password : undefined,
+      });
+      if (!result.ok) Alert.alert('Not linked', result.message);
       return;
     }
-    wallet.linkAccount(provider, {
+    const result = await wallet.linkAccount(provider, {
       name: name.trim() && name.trim() !== 'Guest viewer' ? name.trim() : undefined,
     });
+    if (!result.ok) Alert.alert('Not linked', result.message);
   }
 
   return (
@@ -57,6 +64,19 @@ export default function AccountScreen() {
         keyboardType="email-address"
         style={styles.input}
       />
+      {wallet.serverBacked ? (
+        <>
+          <Text style={styles.label}>Password</Text>
+          <TextInput
+            value={password}
+            onChangeText={setPassword}
+            placeholder="At least 8 characters"
+            placeholderTextColor={colors.faint}
+            secureTextEntry
+            style={styles.input}
+          />
+        </>
+      ) : null}
       <Pressable onPress={save} style={styles.save}>
         <Text style={styles.saveText}>Save details</Text>
       </Pressable>
@@ -64,7 +84,9 @@ export default function AccountScreen() {
       <Text style={styles.section}>{wallet.isGuest ? 'Create an account' : 'Linked sign-in'}</Text>
       <Text style={styles.help}>
         {wallet.isGuest
-          ? 'Link Apple, Google, or email so coins, unlocks, and progress can move to another device. This demo keeps them on this phone.'
+          ? wallet.serverBacked
+            ? 'Email needs a password. Apple and Google stay unavailable until their client IDs are set on the server.'
+            : 'Link Apple, Google, or email so coins, unlocks, and progress can move to another device. This demo keeps them on this phone.'
           : 'These methods are linked on this device. Signing out keeps your wallet here as a guest.'}
       </Text>
       <ProviderRow label="Apple" linked={wallet.providers.includes('apple')} onPress={() => link('apple')} />

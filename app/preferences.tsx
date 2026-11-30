@@ -4,12 +4,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Subpage } from '@/components/Subpage';
 import { colors } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { quizPoints, useWallet, type Taste } from '@/context/Wallet';
-import { genres, tagsIn, seriesList } from '@/data/catalog';
 import { dismissQuizPrompt } from '@/lib/quizSession';
-
-const genreOptions = genres.filter((item) => item !== 'All');
-const tropeOptions = tagsIn(seriesList);
 const timeOptions = ['Commute', 'A break', 'Before sleep'];
 const lengthOptions: { id: Taste['length']; label: string }[] = [
   { id: 'short', label: 'One evening' },
@@ -19,6 +16,9 @@ const lengthOptions: { id: Taste['length']; label: string }[] = [
 
 export default function PreferencesScreen() {
   const wallet = useWallet();
+  const { genres, seriesList, tagsIn } = useCatalog();
+  const genreOptions = genres.filter((item) => item !== 'All');
+  const tropeOptions = tagsIn(seriesList);
   const [draft, setDraft] = useState<Taste>(wallet.taste);
 
   function update(patch: Partial<Taste>) {
@@ -48,7 +48,7 @@ export default function PreferencesScreen() {
         <View style={styles.footer}>
           <Pressable onPress={() => ready && finish()} style={[styles.finish, !ready && styles.finishOff]}>
             <Text style={styles.finishText}>
-              {wallet.taste.rewarded ? 'Save changes' : `Finish · +${quizPoints} points`}
+              {wallet.serverBacked || wallet.taste.rewarded ? 'Save changes' : `Finish · +${quizPoints} points`}
             </Text>
           </Pressable>
           <Pressable
@@ -164,11 +164,18 @@ const styles = StyleSheet.create({
   chip: {
     borderRadius: 999,
     backgroundColor: colors.card,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   chipOn: {
     backgroundColor: colors.accent,
+    borderColor: colors.blush,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   chipText: {
     color: colors.muted,
@@ -194,8 +201,12 @@ const styles = StyleSheet.create({
   finish: {
     backgroundColor: colors.accent,
     borderRadius: 999,
-    paddingVertical: 13,
+    paddingVertical: 14,
     alignItems: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
   },
   finishOff: {
     opacity: 0.45,

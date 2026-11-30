@@ -19,8 +19,8 @@ type PosterProps = {
 
 const badgeColors: Record<Badge, readonly [string, string]> = {
   Hot: gradients.accent,
-  New: ['#7B5CFF', '#4B2FD6'],
-  Exclusive: ['#FFC34D', '#E58A1F'],
+  New: ['#FF7A52', '#C43A6E'],
+  Exclusive: ['#FFE08A', '#E8A23A'],
 };
 
 export function Poster({
@@ -72,19 +72,23 @@ export function BadgeTag({ badge, style }: { badge: Badge; style?: StyleProp<Vie
 const styles = StyleSheet.create({
   poster: {
     overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,180,200,0.16)',
   },
   badge: {
     position: 'absolute',
-    top: 0,
-    right: 0,
+    top: 8,
+    left: 8,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderBottomLeftRadius: 8,
+    borderRadius: 999,
   },
   badgeText: {
     color: colors.onAccent,
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
   },
   badgeTextDark: {
     color: '#2A1A00',

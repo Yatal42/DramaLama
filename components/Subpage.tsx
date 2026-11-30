@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { Icon } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 
@@ -18,6 +19,7 @@ export function Subpage({
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.screen}>
+      <Ambient />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.back}>
           <Icon name="back" size={20} color={colors.text} />
@@ -51,6 +53,8 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -58,5 +62,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 22,
     fontWeight: '900',
+    letterSpacing: -0.4,
   },
 });

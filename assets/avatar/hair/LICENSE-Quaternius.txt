@@ -1,0 +1,22 @@
+Quaternius hairstyles (CC0 1.0)
+
+Source pack: Universal Base Characters by Quaternius
+https://quaternius.com/packs/universalbasecharacters.html
+
+These hair meshes were extracted from the Quaternius hairstyles library
+(cdn.tosijs.net/quaternius/libraries/hairstyles.glb), which redistributes
+Quaternius CC0 content. HTTP license header on that file (checked 2026-11-30):
+
+  license: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/):
+  no rights reserved. Quaternius' packs are CC0 in every edition.
+
+Files here:
+  bob.glb       <- Hair_Bob
+  long.glb      <- Hair_Long
+  bun.glb       <- Hair_Buns
+  ponytail.glb  <- Hair_Ponytail
+  curly.glb     <- Hair_Dreads
+  wavy.glb      <- Hair_LongDreads
+
+Geometry was recentered on the Quaternius Reference_Head_Male center and
+textures were omitted so the app can tint with a solid hair color.

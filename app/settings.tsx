@@ -6,6 +6,8 @@ import { colors } from '@/constants/theme';
 import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
+import { clearStoredAvatar } from '@/context/Avatar';
+import { clearStoredSkins } from '@/context/Inventory';
 import { clearStoredSearches } from '@/lib/useRecentSearches';
 
 export default function SettingsScreen() {
@@ -14,31 +16,34 @@ export default function SettingsScreen() {
   const community = useCommunity();
 
   function restore() {
-    const result = wallet.restore();
-    Alert.alert(result.ok ? 'Restored' : 'Nothing to restore', result.message);
+    void wallet.restore().then((result) => {
+      Alert.alert(result.ok ? 'Restored' : 'Nothing to restore', result.message);
+    });
   }
 
   function signOut() {
     Alert.alert('Sign out?', 'Coins, unlocks, and watch progress stay on this device as a guest.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign out', onPress: () => wallet.signOut() },
+      { text: 'Sign out', onPress: () => void wallet.signOut() },
     ]);
   }
 
   function erase() {
     Alert.alert(
       'Delete account?',
-      'This removes your profile, coins, points, unlocks, comments, and watch history from this device.',
+      'This removes your profile, coins, points, unlocks, skins, comments, watch history, and companion look from this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: () => {
-            wallet.deleteAccount();
+            void wallet.deleteAccount();
             playback.reset();
             community.reset();
             clearStoredSearches();
+            clearStoredAvatar();
+            clearStoredSkins();
             router.replace('/');
           },
         },

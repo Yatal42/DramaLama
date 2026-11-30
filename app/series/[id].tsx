@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
   FlatList,
@@ -16,18 +16,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EpisodeGrid } from '@/components/EpisodeGrid';
 import { Icon } from '@/components/Icon';
 import { BadgeTag, Poster } from '@/components/Poster';
-import { colors, gradients, spacing } from '@/constants/theme';
+import { colors, gradients, shadow, spacing } from '@/constants/theme';
 import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
-import { getGenreCategory, getSeries, seriesList } from '@/data/catalog';
+import { useCatalog } from '@/context/Catalog';
 import { totalComments } from '@/data/comments';
-import { openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
+import { goBack, openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { formatCount } from '@/lib/time';
 
 export default function SeriesScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { getGenreCategory, getSeries, seriesList } = useCatalog();
   const show = getSeries(id ?? '');
   const { getProgress, isSaved, toggleSaved } = usePlayback();
   const community = useCommunity();
@@ -68,8 +69,8 @@ export default function SeriesScreen() {
             blurRadius={18}
           />
           <LinearGradient
-            colors={['rgba(8,8,12,0.25)', 'rgba(8,8,12,0.7)', colors.bg]}
-            locations={[0, 0.6, 1]}
+            colors={['rgba(14,7,10,0.12)', 'rgba(40,10,22,0.72)', colors.bg]}
+            locations={[0, 0.55, 1]}
             style={StyleSheet.absoluteFill}
           />
           <View style={[styles.headline, { paddingTop: insets.top + 56 }]}>
@@ -212,14 +213,6 @@ function Stat({
   );
 }
 
-function goBack() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/');
-  }
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -231,7 +224,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: 'rgba(14,7,10,0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,244,240,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -247,7 +242,7 @@ const styles = StyleSheet.create({
     width: 128,
     height: 180,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'rgba(255,180,200,0.35)',
   },
   headlineCopy: {
     flex: 1,
@@ -255,13 +250,13 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'relative',
-    borderRadius: 6,
     marginBottom: 6,
   },
   title: {
     color: colors.text,
     fontSize: 26,
     fontWeight: '900',
+    letterSpacing: -0.6,
   },
   stats: {
     flexDirection: 'row',
@@ -296,18 +291,21 @@ const styles = StyleSheet.create({
     color: colors.muted,
     backgroundColor: colors.card,
     fontSize: 12,
-    fontWeight: '600',
-    borderRadius: 6,
+    fontWeight: '700',
+    borderRadius: 999,
     overflow: 'hidden',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   genreTag: {
-    color: colors.accent,
+    color: colors.blush,
     backgroundColor: colors.accentSoft,
+    borderColor: 'transparent',
   },
   synopsis: {
-    color: 'rgba(255,255,255,0.86)',
+    color: 'rgba(255,244,240,0.88)',
     fontSize: 14,
     lineHeight: 22,
     marginTop: 14,
@@ -326,6 +324,8 @@ const styles = StyleSheet.create({
   },
   playWrap: {
     flex: 1,
+    borderRadius: 999,
+    ...shadow.glow,
   },
   play: {
     flexDirection: 'row',
@@ -361,6 +361,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 19,
     fontWeight: '800',
+    letterSpacing: -0.3,
   },
   sectionMeta: {
     color: colors.muted,
@@ -401,6 +402,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   pressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
 });

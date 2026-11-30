@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Ambient } from '@/components/Ambient';
 import { CompanionButton } from '@/components/CompanionButton';
 import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors, spacing } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { usePlayback } from '@/context/Playback';
-import { getSeries } from '@/data/catalog';
 import { openEpisode, openSeries, resumeEpisode } from '@/lib/nav';
 
 type Tab = 'history' | 'saved';
@@ -17,6 +18,7 @@ export default function LibraryScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { entries, saved } = usePlayback();
+  const { getSeries } = useCatalog();
   const [tab, setTab] = useState<Tab>('history');
   const history = entries.flatMap((entry) => {
     const show = getSeries(entry.seriesId);
@@ -30,6 +32,7 @@ export default function LibraryScreen() {
 
   return (
     <View style={styles.screen}>
+      <Ambient />
       <ScrollView
         style={styles.screen}
         contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 100 }}>
@@ -127,7 +130,9 @@ function SegmentButton({
 function Empty({ title, body }: { title: string; body: string }) {
   return (
     <View style={styles.empty}>
-      <Icon name="sparkles" size={30} color={colors.accent} />
+      <View style={styles.emptyMark}>
+        <Icon name="sparkles" size={26} color={colors.accent} />
+      </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       <Text style={styles.emptyBody}>{body}</Text>
       <Pressable onPress={() => router.navigate('/foryou')} style={styles.emptyButton}>
@@ -146,6 +151,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 28,
     fontWeight: '900',
+    letterSpacing: -0.6,
     paddingHorizontal: spacing.screen,
   },
   segment: {
@@ -156,6 +162,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgRaised,
     borderRadius: 999,
     padding: 4,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   segmentButton: {
     flex: 1,
@@ -164,15 +172,19 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   segmentSelected: {
-    backgroundColor: colors.card,
+    backgroundColor: colors.accent,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
   },
   segmentText: {
     color: colors.muted,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
   },
   segmentTextSelected: {
-    color: colors.text,
+    color: colors.onAccent,
   },
   row: {
     flexDirection: 'row',
@@ -181,8 +193,10 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.screen,
     marginBottom: 14,
     backgroundColor: colors.bgRaised,
-    borderRadius: 12,
+    borderRadius: 16,
     padding: 10,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   thumb: {
     width: 72,
@@ -225,6 +239,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: colors.accent,
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   grid: {
     paddingHorizontal: spacing.screen,
@@ -245,6 +263,17 @@ const styles = StyleSheet.create({
     marginTop: 48,
     gap: 10,
   },
+  emptyMark: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: 'rgba(255,155,180,0.45)',
+    marginBottom: 4,
+  },
   emptyTitle: {
     color: colors.text,
     fontSize: 18,
@@ -261,7 +290,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderRadius: 999,
     paddingHorizontal: 22,
-    paddingVertical: 11,
+    paddingVertical: 12,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
   },
   emptyButtonText: {
     color: colors.onAccent,
@@ -269,6 +302,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   pressed: {
-    opacity: 0.8,
+    transform: [{ scale: 0.98 }],
+    opacity: 0.92,
   },
 });

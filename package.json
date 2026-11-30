@@ -42,6 +42,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:web": "expo export -p web",
+    "build:web": "expo export -p web && node scripts/stage-preview.mjs",
     "lint": "expo lint"
   },
   "private": true

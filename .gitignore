@@ -46,3 +46,4 @@ server/.data
 /debug-*.jpg
 /face-*.png
 .vercel
+site/preview

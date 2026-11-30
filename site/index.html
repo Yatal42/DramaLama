@@ -4,27 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>DramaLama</title>
-    <meta
-      name="description"
-      content="DramaLama makes its own short vertical dramas for the minutes you already have. The first episodes are free. The shows live in the app."
-    />
+    <meta name="description" content="Short dramas for your phone. The series will play in the DramaLama app." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560;9..144,640&family=Outfit:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=Outfit:wght@400&display=swap"
       rel="stylesheet"
     />
     <style>
       :root {
         color-scheme: dark;
         --bg: #0e070a;
-        --card: #27141c;
         --text: #fff4f0;
         --muted: #c9a8b2;
         --faint: #8a6672;
-        --accent: #ff3b78;
-        --line: rgba(255, 155, 180, 0.18);
       }
 
       * {
@@ -40,16 +34,15 @@
       body {
         font-family: Outfit, sans-serif;
         background:
-          radial-gradient(900px 480px at 50% -10%, rgba(255, 59, 120, 0.28), transparent 60%),
-          radial-gradient(700px 420px at 100% 100%, rgba(255, 122, 82, 0.12), transparent 55%),
+          radial-gradient(900px 480px at 50% -10%, rgba(255, 59, 120, 0.22), transparent 60%),
           var(--bg);
         color: var(--text);
       }
 
       main {
-        width: min(720px, calc(100% - 40px));
+        width: min(640px, calc(100% - 48px));
         margin: 0 auto;
-        padding: 72px 0 56px;
+        padding: 72px 0 64px;
       }
 
       .mark {
@@ -67,66 +60,12 @@
         line-height: 0.9;
       }
 
-      .lede {
-        margin: 22px 0 0;
-        max-width: 22em;
-        font-size: clamp(20px, 4vw, 24px);
-        line-height: 1.4;
-        color: var(--muted);
-      }
-
-      .goals {
-        margin: 56px 0 0;
-        padding: 0;
-        list-style: none;
-        display: grid;
-        gap: 12px;
-      }
-
-      .goals li {
-        margin: 0;
-        padding: 22px 22px 20px;
-        border: 1px solid var(--line);
-        border-radius: 18px;
-        background: rgba(39, 20, 28, 0.72);
-      }
-
-      h2 {
-        margin: 0;
-        font-family: Fraunces, serif;
-        font-size: 26px;
-        font-weight: 560;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-      }
-
+      .lede,
       p {
-        margin: 10px 0 0;
-        font-size: 17px;
-        line-height: 1.55;
-        color: var(--muted);
-      }
-
-      section {
-        margin-top: 64px;
-      }
-
-      .kicker {
-        margin: 0 0 12px;
-        font-size: 13px;
-        font-weight: 500;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--accent);
-      }
-
-      section p {
-        max-width: 38em;
-        color: var(--text);
-        font-size: 18px;
-      }
-
-      section p + p {
+        margin: 22px 0 0;
+        max-width: 26em;
+        font-size: 20px;
+        line-height: 1.5;
         color: var(--muted);
       }
 
@@ -144,33 +83,8 @@
         <rect x="16" y="10" width="12" height="24" rx="4" fill="#FF3B78" />
       </svg>
       <h1>DramaLama</h1>
-      <p class="lede">Short dramas for the minutes you already have, on the way to work, on a break, or before sleep.</p>
-
-      <ul class="goals">
-        <li>
-          <h2>A story that fits one hand</h2>
-          <p>Television is built for a long episode on a couch. DramaLama is built for a phone held in one hand. Each episode is one to three minutes, filmed tall, and meant to be finished before the moment ends.</p>
-        </li>
-        <li>
-          <h2>Shows we make ourselves</h2>
-          <p>These are our stories, not a licensed catalog. We produce the series in-house, and we keep making the ones people stay with. A series that loses its viewers stops.</p>
-        </li>
-        <li>
-          <h2>The beginning is free</h2>
-          <p>The first episodes of every series are free, so finding a story is not blocked. Watching is the product. The shows themselves live in the app.</p>
-        </li>
-        <li>
-          <h2>A reason to come back</h2>
-          <p>Create-A-Lama is a character whose looks you earn by showing up and finishing episodes. That character is not for sale. It is the pleasure that stays after a series ends.</p>
-        </li>
-      </ul>
-
-      <section>
-        <p class="kicker">Where to watch</p>
-        <p>DramaLama is an app, in English, on its way to the App Store and Google Play.</p>
-        <p>This page is the introduction. The stories play on the phone.</p>
-      </section>
-
+      <p class="lede">Short dramas for your phone.</p>
+      <p>We make the series ourselves. They will play in the app, on the App Store and Google Play.</p>
       <footer>dramalama.tv</footer>
     </main>
   </body>

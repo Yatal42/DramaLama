@@ -15,6 +15,9 @@ export type ServerEnv = {
   muxTokenSecret: string;
   revenueCatWebhookAuthorization: string;
   revenueCatSecretApiKey: string;
+  companionLlmApiKey: string;
+  companionLlmBaseUrl: string;
+  companionLlmModel: string;
   port: number;
 };
 
@@ -36,6 +39,9 @@ export function readEnv(): ServerEnv {
     muxTokenSecret: process.env.MUX_TOKEN_SECRET?.trim() ?? '',
     revenueCatWebhookAuthorization: process.env.REVENUECAT_WEBHOOK_AUTHORIZATION?.trim() ?? '',
     revenueCatSecretApiKey: process.env.REVENUECAT_SECRET_API_KEY?.trim() ?? '',
+    companionLlmApiKey: process.env.COMPANION_LLM_API_KEY?.trim() ?? '',
+    companionLlmBaseUrl: process.env.COMPANION_LLM_BASE_URL?.trim() ?? '',
+    companionLlmModel: process.env.COMPANION_LLM_MODEL?.trim() ?? '',
     port: Number(process.env.PORT ?? 8787),
   };
 }

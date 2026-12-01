@@ -15,19 +15,17 @@ import { firstPurchaseBonus, getProduct } from '@/data/store';
 import { api } from '@/lib/api';
 import { apiEnabled } from '@/lib/apiConfig';
 import { dayKey, sameDay, yesterdayKey } from '@/lib/day';
-import { celebrateCheckIn, celebrateEpisode, celebrateMission } from '@/lib/loop';
+import { celebrateCheckIn, celebrateMission } from '@/lib/loop';
 import { isMissionClaimed, mergeClaimedToday } from '@/lib/missions';
-import { checkInPoints, episodeFinishPoints, streakBonusPoints } from '@/lib/rewards';
+import { checkInPoints, streakBonusPoints } from '@/lib/rewards';
 import { ensureGuest, replaceToken } from '@/lib/session';
 
 const walletKey = 'dramalama.wallet';
-
 export const welcomeCoins = 50;
 export { checkInPoints, streakBonusPoints };
 export const commentPoints = 5;
 export const likePoints = 2;
 export const sharePoints = 5;
-export const quizPoints = 40;
 export const dailyCommentCap = 3;
 export const dailyLikeCap = 5;
 export const dailyShareCap = 3;
@@ -263,7 +261,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const purchaseLock = useRef(0);
   const checkLock = useRef(false);
   const claimLock = useRef(new Set<string>());
-  const finishLock = useRef(new Set<string>());
   const serverReady = useRef(false);
 
   const commit = useCallback((next: WalletState) => {
@@ -681,57 +678,12 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const noteFinished = useCallback(
     (episodeId: string) => {
       const current = stateRef.current;
-      if (current.finishedEpisodes.includes(episodeId) || finishLock.current.has(episodeId)) return false;
+      if (current.finishedEpisodes.includes(episodeId)) return false;
       const firstEver = current.finishedEpisodes.length === 0;
-      finishLock.current.add(episodeId);
-      if (apiEnabled) {
-        void api<{ earned: number; points: number }>(`/me/episodes/${encodeURIComponent(episodeId)}/reward`, {
-          method: 'POST',
-          body: '{}',
-        })
-          .then((result) => {
-            const latest = stateRef.current;
-            if (!result.ok) return;
-            const finishedEpisodes = latest.finishedEpisodes.includes(episodeId)
-              ? latest.finishedEpisodes
-              : [...latest.finishedEpisodes, episodeId];
-            if (result.body.earned > 0) {
-              commit(
-                withTx(
-                  {
-                    ...latest,
-                    finishedEpisodes,
-                    points: result.body.points,
-                    celebration: celebrateEpisode(result.body.earned),
-                  },
-                  'Episode finished',
-                  result.body.earned,
-                  'points',
-                ),
-              );
-              return;
-            }
-            commit({ ...latest, finishedEpisodes, points: result.body.points });
-          })
-          .finally(() => {
-            finishLock.current.delete(episodeId);
-          });
-        return firstEver;
-      }
-      commit(
-        withTx(
-          {
-            ...current,
-            finishedEpisodes: [...current.finishedEpisodes, episodeId],
-            points: current.points + episodeFinishPoints,
-            celebration: celebrateEpisode(episodeFinishPoints),
-          },
-          'Episode finished',
-          episodeFinishPoints,
-          'points',
-        ),
-      );
-      finishLock.current.delete(episodeId);
+      commit({
+        ...current,
+        finishedEpisodes: [...current.finishedEpisodes, episodeId],
+      });
       return firstEver;
     },
     [commit],
@@ -820,23 +772,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       return 0;
     }
     let next: WalletState = { ...current, taste: { ...current.taste, completed: true } };
-    let earned = 0;
-    if (!current.taste.rewarded) {
-      earned = quizPoints;
-      next = withTx(
-        {
-          ...next,
-          points: current.points + earned,
-          taste: { ...next.taste, rewarded: true },
-          celebration: `+${earned} points for sharing your taste`,
-        },
-        'Taste quiz',
-        earned,
-        'points',
-      );
-    }
     commit(next);
-    return earned;
+    return 0;
   }, [commit]);
 
   const resetTaste = useCallback(() => {

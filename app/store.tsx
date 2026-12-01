@@ -12,7 +12,7 @@ import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product
 export default function StoreScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
-  const { coins, points } = wallet;
+  const { coins } = wallet;
 
   function buy(pack: Product) {
     const note = wallet.serverBacked
@@ -46,7 +46,6 @@ export default function StoreScreen() {
 
       <View style={styles.balances}>
         <Balance icon="coin" color={colors.gold} label="Coins" value={coins} />
-        <Balance icon="points" color={colors.accent} label="Points" value={points} />
       </View>
 
       <Section title="VIP" subtitle="Unlock every episode and remove ads" icon="crown">
@@ -65,14 +64,6 @@ export default function StoreScreen() {
         {coinPacks.map((pack) => (
           <PackRow key={pack.id} pack={pack} onPress={() => buy(pack)} />
         ))}
-      </Section>
-      <Section
-        title="Points"
-        subtitle="Check in, claim a mission, or finish an episode. Spent on skins. Buying coins or VIP does not add points."
-        icon="points">
-        <Pressable onPress={() => router.push('/skins')} style={styles.skinsLink}>
-          <Text style={styles.skinsLinkText}>Open the skin shelf</Text>
-        </Pressable>
       </Section>
       <Pressable
         onPress={() => {

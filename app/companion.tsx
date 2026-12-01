@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -20,59 +20,26 @@ import { Icon } from '@/components/Icon';
 import { Poster } from '@/components/Poster';
 import { colors } from '@/constants/theme';
 import { useAvatar } from '@/context/Avatar';
-import { usePlayback } from '@/context/Playback';
+import { useCompanionChat } from '@/context/CompanionChat';
 import { useWallet } from '@/context/Wallet';
-import {
-  companionName,
-  greeting,
-  message,
-  quickReplies,
-  reply,
-  type ChatMessage,
-} from '@/lib/companion';
+import { companionGreeting, companionQuickReplies, seriesByIds } from '@/lib/companion';
 import { openSeries } from '@/lib/nav';
 
 export default function CompanionScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ mode?: string }>();
-  const mode = params.mode === 'support' ? 'support' : 'chat';
   const { look } = useAvatar();
-  const { customerId, coins, points, streak, vipActive, taste } = useWallet();
-  const { saved, entries } = usePlayback();
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [greeting(mode)]);
+  const { displayName } = useWallet();
+  const chat = useCompanionChat();
   const [draft, setDraft] = useState('');
-  const [typing, setTyping] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach(clearTimeout);
-  }, []);
+  const greeting = useMemo(() => companionGreeting(chat.name, displayName), [chat.name, displayName]);
+  const messages = chat.messages.length > 0 ? chat.messages : [greeting];
 
   function send(text: string) {
     const value = text.trim();
-    if (!value || typing) return;
-    setMessages((current) => [...current, message('viewer', value)]);
+    if (!value || chat.typing || !chat.hydrated) return;
     setDraft('');
-    setTyping(true);
-    const answers = reply(value, {
-      customerId,
-      coins,
-      points,
-      streak,
-      vip: vipActive,
-      tasteGenres: taste.genres,
-      tasteTropes: taste.tropes,
-      savedIds: saved,
-      watchedIds: entries.map((entry) => entry.seriesId),
-    });
-    timers.current.push(
-      setTimeout(() => {
-        setTyping(false);
-        setMessages((current) => [...current, ...answers]);
-      }, 900),
-    );
+    void chat.send(value);
   }
 
   return (
@@ -81,23 +48,23 @@ export default function CompanionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Ambient />
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <Pressable onPress={() => router.push('/avatar')} hitSlop={6} style={styles.avatarRing}>
+        <Pressable onPress={() => router.push('/avatar')} hitSlop={6} style={styles.avatarRing} accessibilityLabel="Shape your friend">
           <CompanionAvatar size={40} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.name}>{companionName}</Text>
-          <Text style={styles.status}>{typing ? 'typing...' : 'Talking with your Lama'}</Text>
+          <Text style={styles.name}>{chat.name}</Text>
+          <Text style={styles.status}>{chat.typing ? 'typing...' : 'Your friend'}</Text>
         </View>
-        <Pressable onPress={() => router.push('/avatar')} hitSlop={8} style={styles.look}>
-          <Text style={styles.lookText}>Look</Text>
+        <Pressable onPress={() => router.push('/avatar')} hitSlop={8} style={styles.chip} accessibilityLabel="Shape">
+          <Text style={styles.chipText}>Shape</Text>
         </Pressable>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close}>
+        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityLabel="Close">
           <Icon name="close" size={18} color={colors.muted} />
         </Pressable>
       </View>
 
       <View style={styles.lama}>
-        <AvatarStage look={look} talking={typing} interactive={false} />
+        <AvatarStage look={look} talking={chat.typing} interactive={false} />
       </View>
 
       <ScrollView
@@ -106,22 +73,18 @@ export default function CompanionScreen() {
         contentContainerStyle={styles.messagesContent}
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}>
-        {messages.map((item) =>
-          item.from === 'system' ? (
-            <View key={item.id} style={styles.system}>
-              <Icon name="support" size={14} color={colors.gold} />
-              <Text style={styles.systemText}>{item.text}</Text>
-            </View>
-          ) : (
+        {messages.map((item) => {
+          const shows = item.role === 'companion' ? seriesByIds(item.seriesIds) : [];
+          return (
             <View
               key={item.id}
-              style={[styles.bubbleRow, item.from === 'viewer' && styles.bubbleRowMine]}>
-              <View style={[styles.bubble, item.from === 'viewer' ? styles.bubbleMine : styles.bubbleTheirs]}>
+              style={[styles.bubbleRow, item.role === 'viewer' && styles.bubbleRowMine]}>
+              <View style={[styles.bubble, item.role === 'viewer' ? styles.bubbleMine : styles.bubbleTheirs]}>
                 <Text style={styles.bubbleText}>{item.text}</Text>
               </View>
-              {item.series ? (
+              {shows.length > 0 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.cards}>
-                  {item.series.map((show) => (
+                  {shows.map((show) => (
                     <Pressable
                       key={show.id}
                       onPress={() => openSeries(show.id)}
@@ -138,9 +101,9 @@ export default function CompanionScreen() {
                 </ScrollView>
               ) : null}
             </View>
-          ),
-        )}
-        {typing ? (
+          );
+        })}
+        {chat.typing ? (
           <View style={styles.bubbleRow}>
             <View style={[styles.bubble, styles.bubbleTheirs]}>
               <Text style={styles.typing}>• • •</Text>
@@ -155,12 +118,12 @@ export default function CompanionScreen() {
         style={styles.quickBar}
         contentContainerStyle={styles.quick}
         keyboardShouldPersistTaps="handled">
-        {quickReplies.map((text) => (
+        {companionQuickReplies.map((text) => (
           <Pressable
             key={text}
             onPress={() => send(text)}
-            style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
-            <Text style={styles.chipText}>{text}</Text>
+            style={({ pressed }) => [styles.quickChip, pressed && styles.pressed]}>
+            <Text style={styles.quickChipText}>{text}</Text>
           </Pressable>
         ))}
       </ScrollView>
@@ -169,14 +132,15 @@ export default function CompanionScreen() {
         <TextInput
           value={draft}
           onChangeText={setDraft}
-          placeholder={`Message ${companionName}...`}
+          placeholder={`Message ${chat.name}...`}
           placeholderTextColor={colors.faint}
           style={styles.input}
           returnKeyType="send"
           onSubmitEditing={() => send(draft)}
+          editable={chat.hydrated && !chat.typing}
         />
-        <Pressable onPress={() => send(draft)} disabled={!draft.trim()} hitSlop={8}>
-          <Icon name="send" size={32} color={draft.trim() ? colors.accent : colors.faint} />
+        <Pressable onPress={() => send(draft)} disabled={!draft.trim() || !chat.hydrated} hitSlop={8}>
+          <Icon name="send" size={32} color={draft.trim() && chat.hydrated ? colors.accent : colors.faint} />
         </Pressable>
       </View>
     </KeyboardAvoidingView>
@@ -191,7 +155,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
     paddingHorizontal: 16,
     paddingBottom: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -220,21 +184,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-  look: {
+  chip: {
     borderRadius: 999,
     backgroundColor: colors.accentSoft,
     borderWidth: 1,
     borderColor: 'rgba(255,155,180,0.45)',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  lookText: {
+  chipText: {
     color: colors.text,
     fontSize: 12,
     fontWeight: '800',
   },
   lama: {
-    height: 220,
+    height: 168,
     marginHorizontal: 16,
     marginTop: 12,
     borderRadius: 22,
@@ -296,23 +260,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     letterSpacing: 2,
   },
-  system: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: 'rgba(246,197,107,0.1)',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(246,197,107,0.28)',
-    padding: 12,
-  },
-  systemText: {
-    flex: 1,
-    color: colors.gold,
-    fontSize: 13,
-    lineHeight: 19,
-    fontWeight: '600',
-  },
   cards: {
     gap: 10,
     paddingRight: 16,
@@ -343,7 +290,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
-  chip: {
+  quickChip: {
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.line,
@@ -351,7 +298,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  chipText: {
+  quickChipText: {
     color: colors.text,
     fontSize: 13,
     fontWeight: '600',

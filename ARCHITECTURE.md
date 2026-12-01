@@ -29,7 +29,7 @@ Decided on 2026-11-11: our own TypeScript API on Vercel Functions with Neon Post
 | Admin                               | Next.js on Vercel                                                | MVP. Minimal admin so the content team can upload and publish, including AI asset provenance              |
 | Scheduled jobs                      | Vercel Cron                                                      | Scheduled releases and continue-watching reminders. License expiry, streak, and mission resets are Post-MVP |
 
-**Post-MVP service:** the companion uses an existing support AI platform (Intercom Fin or Zendesk AI). PRD section 6.13 asks to integrate rather than build.
+**Post-MVP service:** the companion conversation is `POST /companion/messages` on our API, plus an OpenAI-compatible LLM behind a provider interface (PRD section 6.13). The app is the chat. It keeps the transcript, the short memory, and the saved figure on the device, and sends the recent messages with each reply. The API checks the same session as the rest of the app and does not store the transcript. The model runs only when `COMPANION_LLM_API_KEY`, `COMPANION_LLM_BASE_URL`, and `COMPANION_LLM_MODEL` are set. The key stays on the server. The skin shop is not this service. It is the later skin economy (PRD section 6.12): earned points and real-money cosmetics, owned by אחראית גיימיפיקציה. The chat is never paywalled. Prices and products are not set here.
 
 **Ownership.** A dedicated UA owner runs campaigns, budget, channels, the attribution tool contract and its cost, and defines which in-app events must be sent. Tal owns the SDK integration, deep links, consent screens, and the accuracy of events: no duplicate purchases, the revenue definition (net or gross of store fees, still to be agreed), and refunds reversed. Nir (senior developer) reviews the code before launch. Daniel and Ella own the production pipeline.
 
@@ -60,7 +60,7 @@ What we learn:
 - **They own their video storage and CDN** because video delivery is their largest cost at scale. We start with Mux for speed and keep a path to cheaper delivery (section 10).
 - **ReelShort runs web landing pages for its ads** (Next.js). A web checkout from those pages avoids store fees. That checkout is Post-MVP.
 
-What we do differently, following the PRD: we produce our own series in-house with the AI pipeline, and drop-off data decides which series continue. Points are the skin currency and coins are the episode currency. Taste profile, the companion, and episode comments are Post-MVP. Admin-authored missions are Post-MVP. The fixed check-in, missions, and skin inventory are not.
+What we do differently, following the PRD: we produce our own series in-house with the AI pipeline, and drop-off data decides which series continue. Coins are the episode currency. Taste profile, the companion, episode comments, and the skin economy are Post-MVP. The skin economy includes earned points and real-money cosmetics, and אחראית גיימיפיקציה owns it (PRD section 6.12). The chat is never paywalled.
 
 ## 3. Backend options considered
 
@@ -156,14 +156,14 @@ flowchart LR
     cron[VercelCron] --> api
 ```
 
-The companion platform is Post-MVP. When it is built, it calls the API with limited tools (section 15).
+The companion conversation is Post-MVP. The reply route is `POST /companion/messages`: the app posts recent messages and a short memory, and the API calls the LLM when the server key is set (section 15). The transcript stays on the device. Skin ownership, points, and cosmetic purchases are not in the foundation ledger. They are the later economy (PRD section 6.12).
 
 ### 5.1 Components
 
 | Component    | Responsibility                                                                                                                                                          |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mobile app   | UI, playback, local cache of catalog, progress, points, and the skin inventory, client-side search, sends events. Never trusted for coins, points, skin ownership, or entitlements when the API URL is set. |
-| API          | Catalog, feed, accounts, progress sync, wallet, points ledger, skin inventory, unlocks, ad rewards, attribution, basic push, webhooks. Comments, admin-authored missions, and personalization are Post-MVP. |
+| Mobile app   | UI, playback, local cache of catalog and progress, client-side search, sends events. The companion chat and saved figure are prototype UI and are Post-MVP. Never trusted for coins or entitlements when the API URL is set. |
+| API          | Catalog, feed, accounts, progress sync, coin wallet, unlocks, ad rewards, attribution, basic push, webhooks. Comments, personalization, the companion, and the skin economy (points, skins, cosmetic purchases) are Post-MVP. |
 | Database     | Source of truth for everything except video files and analytics events.                                                                                                 |
 | Mux          | Stores source videos, transcodes to HLS renditions, makes thumbnails, serves through its CDN with signed URLs.                                                          |
 | RevenueCat   | Talks to App Store and Google Play, validates receipts, tracks renewals and refunds, notifies the API.                                                                  |
@@ -187,7 +187,7 @@ Shared request and response types live in `/server` and are imported by the app 
 
 ## 6. Data model
 
-**In plain words:** these are the tables in the database and what each one holds. The most important group is "money": every coin and every point that moves is written down as a line in a ledger, like a bank statement, and the balance is the sum of those lines. Coins unlock episodes. Points buy skins.
+**In plain words:** these are the tables in the database and what each one holds. The most important group is "money": every coin that moves is written down as a line in a ledger, like a bank statement, and the balance is the sum of those lines. Coins unlock episodes. Points and skins are not in this ledger yet (section 15).
 
 ### 6.1 Accounts
 
@@ -229,31 +229,27 @@ Comment and moderation tables are Post-MVP (section 15).
 
 ### 6.4 Money
 
-The ledger holds both currencies. `coins_paid` and `coins_bonus` pay for episodes. `points` is the skin token. It is written for check-in, missions, finished episodes, and skin purchases. It is not a future column, and it is not sold.
+The ledger in the foundation holds coins. `coins_paid` and `coins_bonus` pay for episodes. Points, check-ins, and owned skins are Post-MVP (section 15, PRD section 6.12). Real-money cosmetics are part of that later economy. No product ids are set here.
 
 | Table            | Key fields                                                                                                                                                                                                                                          |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wallets`        | user_id, paid_coins, bonus_coins, points (cached balances, always equal to the sum of the ledger).                                                                                                                                                  |
-| `ledger_entries` | id, user_id, currency (coins_paid, coins_bonus, points), amount (positive or negative), reason (purchase, unlock, welcome, checkin, mission, episode_finish, skin, comment, ad, refund, admin), ref_type, ref_id, idempotency_key (unique), reverses_entry_id, created_at |
+| `wallets`        | user_id, paid_coins, bonus_coins (cached balances, always equal to the sum of the ledger). A points balance is Post-MVP.                                                                                                                            |
+| `ledger_entries` | id, user_id, currency (coins_paid, coins_bonus), amount (positive or negative), reason (purchase, unlock, welcome, ad, refund, admin), ref_type, ref_id, idempotency_key (unique), reverses_entry_id, created_at. Point reasons are Post-MVP.     |
 | `entitlements`   | user_id, episode_id, source (coins, ad, vip, free, admin), ledger_entry_id, created_at. Unique on (user_id, episode_id).                                                                                                                            |
-| `purchases`      | id, user_id, store, product_id, store_transaction_id (unique), type (coin_pack, subscription), status, amount, currency, raw. There is no points pack.                                                                                              |
+| `purchases`      | id, user_id, store, product_id, store_transaction_id (unique), type (coin_pack, subscription), status, amount, currency, raw. Cosmetic products are Post-MVP.                                                                                       |
 | `subscriptions`  | user_id, product_id, status, period_end, will_renew, store                                                                                                                                                                                          |
 | `ad_rewards`     | id, user_id, episode_id, network, ad_transaction_id (unique), status, created_at                                                                                                                                                                    |
-| `products`       | id, store_product_id, type, coins, bonus_coins, points, first_purchase_bonus. Store products grant coins or VIP. `points` on a product is unused, because points are not sold.                                                                     |
-| `checkins`       | user_id, local_date, streak, points_granted. Unique on (user_id, local_date). The points are also a ledger line.                                                                                                                                    |
-| `owned_skins`    | user_id, skin_id, slot, equipped, created_at. Unique on (user_id, skin_id). One equipped skin per slot.                                                                                                                                             |
+| `products`       | id, store_product_id, type, coins, bonus_coins, first_purchase_bonus. Store products grant coins or VIP.                                                                                                                                            |
 
 Rules:
 
 - Bonus coins are spent before paid coins. Refunds claw back paid coins first.
 - Balances are only changed by writing ledger entries, never edited directly.
 - VIP is checked from `subscriptions` at request time and does not create per-episode entitlements.
-- Ledger reasons in use: purchase, unlock, ad, refund, admin, checkin, mission, episode_finish, skin. The `welcome` reason is reserved for the open welcome-coins decision and is not used until that is decided. `comment` stays for the later comment grants.
+- Ledger reasons in use: purchase, unlock, ad, refund, admin. The `welcome` reason is reserved for the open welcome-coins decision and is not used until that is decided.
 - Purchase types in use: `coin_pack` and `subscription`.
-- A skin purchase writes a negative `points` ledger line and an `owned_skins` row in the same transaction. The idempotency key stops a second buy from charging again.
-- Check-in and mission grants are one ledger line per user per day. An episode finish is one ledger line per user per episode.
 
-The client may cache the points balance, owned skin ids, equipped skin ids, and the avatar look so the screen can render before the next response. When `EXPO_PUBLIC_API_URL` is unset, that cache is the demo and the device is the only store. When it is set, the ledger and `owned_skins` are the source of truth, and the cache is replaced from the API after each grant, buy, or equip. The fixed mission list is in the app. Admin-authored missions, taste profiles, and push campaigns stay Post-MVP (section 15).
+The client may cache the coin balance so the screen can render before the next response. When `EXPO_PUBLIC_API_URL` is unset, that cache is the demo and the device is the only store. When it is set, the ledger is the source of truth. The saved companion figure may be cached on the device. It is not a skin inventory. Taste profiles and push campaigns stay Post-MVP (section 15).
 
 ## 7. API
 
@@ -268,8 +264,6 @@ All endpoints are JSON over HTTPS. The app sends a session token in the `Authori
 | Playback     | `GET /episodes/:id/playback` (returns a signed HLS URL, or a locked state with prices)                                                                             |
 | Library sync | `GET /me/progress`, `PUT /me/progress`, `GET /me/saves`, `PUT /me/saves/:seriesId`, `PUT /me/likes/:id`                                                            |
 | Profile      | `GET /me`, `PATCH /me`, `POST /me/avatar` (upload URL), `GET /me/wallet`, `GET /me/transactions?cursor=`                                                           |
-| Skins        | `GET /me/skins`, `POST /me/skins/:id/buy`, `POST /me/skins/:id/equip`, `POST /me/skins/:id/unequip`                                                                  |
-| Points       | `POST /me/checkin`, `POST /me/missions/:id/claim`, `POST /me/episodes/:id/reward`                                                                                    |
 | Unlock       | `POST /episodes/:id/unlock` with `{ method: "coins" }` and an idempotency key, `POST /ads/reward-ticket`                                                           |
 | Store        | `GET /store/products`, `POST /store/restore`                                                                                                                       |
 | Webhooks     | `POST /webhooks/revenuecat`, `POST /webhooks/applovin-reward`, `POST /webhooks/appsflyer`, `POST /webhooks/mux`                                                     |
@@ -281,7 +275,7 @@ Search of titles and tags runs on the device (PRD section 6.7). `GET /search` is
 
 **Performance.** Measure the cold-start and database latency of `GET /episodes/:id/playback` early, in M0. This endpoint sits on the path of the PRD target that the first frame plays within 2 seconds at p75. The database does not serve the video bytes, but the app cannot start playback until this response returns a signed URL or a locked state.
 
-Welcome coins (`POST /me/welcome-coins`) are an open decision and have no committed endpoint until that is decided (section 13). Comments, admin-authored missions, personalization, companion tools, `POST /webhooks/support`, `/cron/licenses`, and `/cron/push-campaigns` are Post-MVP (section 15). Check-in, the fixed mission claims, episode-finish points, and the skin inventory are in the table above.
+Welcome coins (`POST /me/welcome-coins`) are an open decision and have no committed endpoint until that is decided (section 13). Comments, personalization, companion escalation, the skin economy (check-in, missions, skins, cosmetic purchases), `POST /webhooks/support`, `/cron/licenses`, and `/cron/push-campaigns` are Post-MVP (section 15). `POST /companion/messages` is on the API and is still Post-MVP.
 
 ## 8. Key flows
 
@@ -354,7 +348,7 @@ sequenceDiagram
 
 The coin balance or VIP status updates only after the webhook arrives (PRD section 6.3). The app shows "processing" for a few seconds and polls the wallet. Refunds and cancellations arrive through the same webhook and write reversing entries. Duplicate store transactions are ignored. The revenue definition sent with attribution events (net or gross of store fees) is still to be agreed with the UA owner (section 13).
 
-**Post-MVP:** points packs use this same flow (PRD US-17).
+**Post-MVP:** cosmetic purchases, whether with earned points or real money, are PRD section 6.12. אחראית גיימיפיקציה owns them. This flow is not their design, and no product ids are set here. The chat is never paywalled.
 
 ### 8.4 Rewarded ad unlock
 
@@ -392,11 +386,11 @@ When the episode asset is registered, the admin writes an `asset_provenance` row
 
 ## 9. Security, privacy, and compliance
 
-- **The server grants everything.** Coins, points, skin ownership, entitlements, and VIP are decided on the server when the API URL is set. The app only displays results. There is no rewarded-ad cap until the UA owner sets one. A local purchase button does not mint points.
+- **The server grants everything.** Coins, entitlements, and VIP are decided on the server when the API URL is set. The app only displays results. There is no rewarded-ad cap until the UA owner sets one. Points and skin ownership are Post-MVP (section 15).
 - **Signed video URLs.** Locked episodes get a short-lived signed Mux playback URL only after the entitlement check. DRM (FairPlay and Widevine) only if a future distribution partner requires it.
 - **Webhooks are verified** by signature or shared secret before anything is written.
 - **Idempotency** on every money-moving request and webhook, so a purchase is never counted twice.
-- **Rate limits** on auth and unlock, to stop scripts and abuse.
+- **Rate limits** on auth, unlock, and companion replies, to stop scripts and abuse.
 - **Rewarded ads have no daily cap.** The UA owner will define one later, if one is needed. Until then the server does not count or block ad unlocks.
 - **Account deletion** (`DELETE /me`) removes personal data and keeps anonymized financial records as the law requires.
 - **Consent:** App Tracking Transparency on iOS before AppsFlyer or ad tracking identifiers are used, a consent screen (Google UMP) for GDPR regions, and an age gate (PRD section 11).
@@ -406,7 +400,7 @@ When the episode asset is registered, the admin writes an `asset_provenance` row
 **Post-MVP** (kept so the rules are not lost):
 
 - Rate limits on comments.
-- Server-side proof of mission progress beyond the once-per-day ledger key. Check-in is already one row per user per day.
+- Server-side proof of mission progress, once missions exist. Check-in and missions are Post-MVP (PRD section 6.12), not a row that already ships.
 - A personalization opt-out stored on the user.
 - Companion access limited to one user per call, read-only except for restore and escalate, and never making purchases.
 
@@ -453,8 +447,8 @@ Because episodes reference playback IDs through our API, this switch does not re
 - **Data fetching and caching** with TanStack Query, so screens show cached data instantly and refresh in the background. This keeps the "first frame in 2 seconds" goal from the PRD. Measure `GET /episodes/:id/playback` cold-start and database latency early (section 7), because that call is on the path to the first frame.
 - `data/catalog.ts` becomes the seed for the database and is no longer imported by screens.
 - `context/Playback.tsx` keeps a local copy for instant resume and offline use, and syncs progress, saves, and likes with the API.
-- `context/Wallet.tsx` shows balances from `GET /me/wallet` when the API URL is set, and every coin or point change goes through the API. With no API URL, the device cache is the demo.
-- The skin inventory and the equipped look may be cached on the device. Buys and equips go through `POST /me/skins/...` when the API URL is set. The avatar look is the cached preview of what is equipped.
+- `context/Wallet.tsx` shows the coin balance from `GET /me/wallet` when the API URL is set, and every coin change goes through the API. With no API URL, the device cache is the demo. Points are Post-MVP.
+- The saved companion figure may be cached on the device. It is not a skin inventory. Buys of cosmetics are Post-MVP (section 15).
 - **Playback** asks `GET /episodes/:id/playback` for each episode, and the player prefetches the next one.
 - **Search** stays on the device over the catalog returned by the API.
 - **Native SDKs in the MVP phases:** RevenueCat and AppLovin MAX in M1; AppsFlyer, the Meta and TikTok SDKs, and expo-notifications in M2; PostHog from M0. Each is added with `npx expo install` and its Expo config plugin. Sentry is in M0, in the app and the API.
@@ -477,13 +471,12 @@ Where the new MVP work sits inside the old phase names: consent, the age gate, a
 **Post-MVP** (not in the phases above):
 
 - Episode comments, profanity filter, moderation queue, moderator role.
-- Admin-authored missions. The fixed check-in, mission claims, episode-finish points, and skin inventory are in the ledger now (section 6.4). Points are not sold.
-- Extra hair meshes, and skins that need a mesh the avatar does not have.
+- The skin economy (PRD section 6.12): points, check-in, missions, catalog, ownership, equipping, and real-money cosmetics. Owned by אחראית גיימיפיקציה. The chat is never paywalled. Prices and products are not set here.
 - Taste quiz, taste profile, personalized Home, and a search taste boost.
 - Server-side search (Postgres full-text and trigram), then Typesense if we outgrow it.
 - Licenses, license territories, territory checks on catalog and playback, `/cron/licenses`.
 - Admin marketing push campaigns and `/cron/push-campaigns`.
-- Companion integration and support escalation. Create-A-Lama and point spending on skins are in section 6.4, not a later phase of the companion.
+- Companion conversation and the saved figure: chat, memory, the figure, and the LLM provider. The shop does not gate this. Skin spending is the economy above, not this item.
 - Web checkout from ad landing pages.
 - Optional later: move video delivery off Mux to our own CDN (section 10.2).
 
@@ -506,7 +499,7 @@ Welcome coins are open. They are not assigned to a phase.
 | Analytics                             | PostHog only, or PostHog plus Firebase Analytics                                                 | PostHog only. Add Firebase only if an ad partner requires it                                                |
 | Second attribution provider           | AppsFlyer only, or also Adjust                                                                   | AppsFlyer only. The UA owner owns the contract and its cost                                                 |
 | Provenance for posters and banners    | Same table as episodes, or a separate asset key                                                  | TBD. The decided example row is per episode (section 6.2)                                                   |
-| Companion platform                    | Intercom Fin, Zendesk AI, or a custom LLM agent                                                  | Post-MVP. Decide when the companion is built, after comparing price per resolution                          |
+| Companion LLM                         | OpenAI-compatible chat completions behind `POST /companion/messages`. Key, base URL, and model are server env only. | Post-MVP. The app calls this route when `EXPO_PUBLIC_API_URL` is set. A missing key returns 503 and does not call out. A failed call uses the local fallback for that turn. |
 
 ## 14. Dependencies and prerequisites
 
@@ -527,7 +520,7 @@ AppsFlyer is a UA cost, not an infrastructure cost (section 10.2). The UA owner 
 
 ## 15. Post-MVP
 
-**In plain words:** this is the work we removed from the first release on 2026-11-11, except the skin economy. Check-in, the points ledger, and owned skins are in section 6.4. The designs below stay here so we can build them later without starting from scratch. None of this section is in M0, M1, M2, or Launch.
+**In plain words:** this is the work we removed from the first release on 2026-11-11, including the skin economy. The designs below stay here so we can build them later without starting from scratch. None of this section is in M0, M1, M2, or Launch. Prices, products, and the earn rules for cosmetics are not set here. אחראית גיימיפיקציה owns that economy (PRD section 6.12). The chat is never paywalled.
 
 ### 15.1 Data model
 
@@ -543,8 +536,10 @@ Add the `moderator` role on `admin_users` when comments ship.
 | `comment_likes`, `comment_reports` | user_id, comment_id, reason                                                                                                                 |
 | `user_blocks`                      | user_id, blocked_user_id (the viewer no longer sees that user's comments)                                                                   |
 | `user_moderation`                  | user_id, state (muted, banned), until                                                                                                       |
-| `missions`                         | id, title, goal_type (episodes_completed, series_started, comments), goal_count, period (daily, weekly), reward_points, active window. The app ships a fixed set until this table exists. |
+| `missions`                         | id, title, goal_type, goal_count, period, reward, active window. The goals are not set here. |
 | `mission_progress`                 | user_id, mission_id, period_key, progress, completed_at                                                                                     |
+| `checkins`                         | user_id, local_date, streak. Unique on (user_id, local_date). The reward is not set here.                                                    |
+| `owned_skins`                      | user_id, skin_id, equipped, created_at. Catalog and prices are not set here. Real-money cosmetics use the store when she defines them.       |
 | `taste_profiles`                   | user_id, quiz_answers (JSON), genre_weights (JSON), tag_weights (JSON), updated_at                                                          |
 | `push_campaigns`                   | id, segment, title, body, deep_link, scheduled_at, sent_at                                                                                  |
 | `support_escalations`              | id, user_id, platform_conversation_id, status                                                                                               |
@@ -553,7 +548,7 @@ Also later:
 
 - Territory columns on `collections` and `home_rows`, and a territory check on every catalog and playback request. The viewer's country comes from Vercel's request geo header, falling back to the stored account country, and is checked against the series license territories and window.
 - Home row type `recommended`.
-- `daily_caps` for comment, like, and share points, and for a rewarded-ad cap if the UA owner sets one. Check-in, the fixed missions, and episode-finish points are already one ledger line per key (section 6.4). Points are not sold, so there is no `points_pack`.
+- `daily_caps` for comment, like, and share grants, and for a rewarded-ad cap if the UA owner sets one. Point grants, if the skin economy uses them, are not designed here. There is no committed points product.
 
 ### 15.2 API
 
@@ -561,9 +556,9 @@ Also later:
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Search          | `GET /search?q=&tags=&genre=` (Postgres full-text and trigram; Typesense if we outgrow it)                                                                         |
 | Comments        | `GET /episodes/:id/comments?sort=`, `POST /episodes/:id/comments`, `POST /comments/:id/like`, `POST /comments/:id/report`, `POST /users/:id/block`                 |
-| Gamification    | Admin CRUD for missions. Player check-in, claims, episode rewards, and skins are in section 7. |
+| Gamification    | Check-in, mission claims, and skin catalog, ownership, and purchase. Endpoints are hers to define (PRD section 6.12). Not in the foundation API. |
 | Personalization | `GET /quiz`, `PUT /me/taste`, `DELETE /me/taste`                                                                                                                   |
-| Companion tools | `GET /companion/context`, `POST /companion/restore`, `POST /companion/escalate` (called by the companion platform with a server key, scoped to one user)           |
+| Companion       | `POST /companion/messages` (same session as `/me`; recent messages and a short memory in; `{ text, seriesIds? }` out; series ids are real catalog ids). `COMPANION_LLM_API_KEY`, `COMPANION_LLM_BASE_URL`, and `COMPANION_LLM_MODEL` are server env. No key means 503 and no outbound call. The transcript stays on the device. `POST /companion/escalate` only when a practical problem is handed to a human. |
 | Webhooks        | `POST /webhooks/support` (human agent replied, triggers a push)                                                                                                    |
 | Admin           | CRUD for licenses, missions, and push campaigns; moderation queue                                                                                                  |
 | Cron            | `/cron/licenses` (hourly), `/cron/push-campaigns` (every 5 minutes)                                                                                                |
@@ -572,4 +567,4 @@ Also later:
 
 ### 15.3 Companion in the system
 
-When the companion is built, a support-AI platform calls the API with the tools above. The MVP system diagram in section 5 does not include it. The platform choice is open until that work starts (section 13).
+The app posts the recent messages and a short memory to `POST /companion/messages` with the same session as the rest of the API. The API does not store them. There is no companion table. It calls the LLM provider when `COMPANION_LLM_API_KEY`, `COMPANION_LLM_BASE_URL`, and `COMPANION_LLM_MODEL` are set, and returns `{ text, seriesIds? }`. The base URL is an OpenAI-compatible origin; the server appends `/chat/completions`. The key stays on the server. With no `EXPO_PUBLIC_API_URL`, or when that call fails, the app uses the local fallback for that turn. `EXPO_PUBLIC_COMPANION_URL` overrides the route, and `EXPO_PUBLIC_COMPANION_TOKEN` is an optional bearer for that override only. The MVP diagram in section 5 does not include it. Suggesting a series or handing a problem to a human are things the friend may do, not the reason the service exists. Owned skins and cosmetic purchases are section 15.1, not this service. The chat is never paywalled. `POST /companion/escalate` is not built.

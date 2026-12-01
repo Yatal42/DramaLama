@@ -1,5 +1,4 @@
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -11,51 +10,16 @@ import { CompanionButton } from '@/components/CompanionButton';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors, gradients, shadow } from '@/constants/theme';
 import { useAvatar } from '@/context/Avatar';
-import { useInventory } from '@/context/Inventory';
-import { usePlayback } from '@/context/Playback';
+import { useCompanionChat } from '@/context/CompanionChat';
 import { useWallet } from '@/context/Wallet';
 import { accessoryLabels, hairLabels } from '@/lib/avatar';
-import {
-  firstSkinHint,
-  missionClaimablePoints,
-  missionReadyCount,
-  sortMissions,
-  streakDayInWeek,
-  streakHookCopy,
-} from '@/lib/loop';
-import { buildMissions } from '@/lib/missions';
-import { checkInPoints, checkInPayout, streakBonusPoints } from '@/lib/rewards';
-import { equippedNames } from '@/lib/skins';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
-  const inventory = useInventory();
+  const chat = useCompanionChat();
   const { look } = useAvatar();
-  const { entries } = usePlayback();
-  const [reward, setReward] = useState('');
-  const [claiming, setClaiming] = useState('');
   const [copied, setCopied] = useState(false);
-  const missions = sortMissions(
-    buildMissions({
-      checkedInToday: wallet.checkedInToday,
-      commentsToday: wallet.commentsToday,
-      entries,
-      claimed: wallet.claimedMissions,
-    }),
-  );
-  const readyCount = missionReadyCount(missions);
-  const claimable = missionClaimablePoints(missions);
-  const dayInWeek = streakDayInWeek(wallet.streak, wallet.checkedInToday);
-  const payout = checkInPayout(wallet.checkedInToday ? wallet.streak : wallet.streak + 1);
-  const streakCopy = streakHookCopy({
-    streak: wallet.streak,
-    checkedInToday: wallet.checkedInToday,
-    dayInWeek,
-  });
-  const lookNames = equippedNames(inventory.equipped);
-  const lookPride = lookNames.length > 0 ? lookNames.join(' · ') : 'Nothing equipped yet';
-  const pacing = firstSkinHint(wallet.points, inventory.owned.length);
 
   return (
     <View style={styles.screen}>
@@ -104,7 +68,6 @@ export default function ProfileScreen() {
           </View>
           <View style={styles.balances}>
             <Balance icon="coin" color={colors.gold} value={String(wallet.coins)} label="Coins" />
-            <Balance icon="points" color={colors.accent} value={String(wallet.points)} label="Points" />
             <Balance
               icon="crown"
               color={wallet.vipActive ? colors.gold : colors.muted}
@@ -114,176 +77,25 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
-        <View style={styles.card}>
+        <Pressable onPress={() => router.push('/companion')} style={styles.card}>
           <View style={styles.walletHeader}>
-            <Text style={styles.cardTitle}>Daily check-in</Text>
-            <View style={styles.streak}>
-              <Icon name="flame" size={14} color={colors.gold} />
-              <Text style={styles.streakText}>
-                {wallet.streak > 0 ? `${wallet.streak}-day streak` : 'Start a streak'}
-              </Text>
-            </View>
-          </View>
-          <Text style={styles.streakHook}>{streakCopy}</Text>
-          <View style={styles.days}>
-            {Array.from({ length: 7 }, (_, index) => {
-              const day = index + 1;
-              const done = day <= dayInWeek;
-              const next = !wallet.checkedInToday && day === dayInWeek + 1;
-              return (
-                <View key={day} style={styles.day}>
-                  <View
-                    style={[
-                      styles.dayDot,
-                      done && styles.dayDotDone,
-                      next && styles.dayDotNext,
-                      day === 7 && styles.dayDotBonus,
-                    ]}>
-                    {done ? (
-                      <Icon name="check" size={14} color={colors.onAccent} />
-                    ) : (
-                      <Icon
-                        name={day === 7 ? 'gift' : 'points'}
-                        size={14}
-                        color={day === 7 ? colors.gold : next ? colors.accent : colors.faint}
-                      />
-                    )}
-                  </View>
-                  <Text style={[styles.dayLabel, next && styles.dayLabelNext, day === 7 && styles.dayLabelBonus]}>
-                    +{day === 7 ? checkInPoints + streakBonusPoints : checkInPoints}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-          <Pressable
-            disabled={wallet.checkedInToday}
-            onPress={() => {
-              void wallet.checkIn().then((result) => {
-                if (result.earned > 0) {
-                  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                  setReward(`+${result.earned} · balance ${result.points}. Come back tomorrow or the streak resets.`);
-                }
-              });
-            }}
-            style={({ pressed }) => [
-              styles.checkIn,
-              wallet.checkedInToday && styles.checkInDone,
-              pressed && styles.pressed,
-            ]}>
-            {wallet.checkedInToday ? null : (
-              <LinearGradient
-                colors={gradients.accent}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={StyleSheet.absoluteFill}
-              />
-            )}
-            <Text style={[styles.checkInText, wallet.checkedInToday && styles.checkInTextDone]}>
-              {wallet.checkedInToday ? 'Checked in · streak safe for today' : `Check in · +${payout} points`}
-            </Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.walletHeader}>
-            <Text style={styles.cardTitle}>Missions</Text>
-            {readyCount > 0 ? (
-              <Text style={styles.missionReadyBadge}>
-                {readyCount} ready · +{claimable}
-              </Text>
-            ) : (
-              <Text style={styles.missionQuiet}>Once a day each</Text>
-            )}
-          </View>
-          <Text style={styles.missionHint}>
-            {readyCount > 0
-              ? 'Tap Claim — points land now, then spend them on skins.'
-              : 'Finish a goal, then Claim. Watching still comes first.'}
-          </Text>
-          {missions.map((mission) => {
-            const ready = mission.progress >= mission.goal && !mission.claimed;
-            return (
-              <View key={mission.id} style={[styles.mission, ready && styles.missionReady]}>
-                <View
-                  style={[
-                    styles.missionIcon,
-                    mission.claimed && styles.missionIconDone,
-                    ready && styles.missionIconReady,
-                  ]}>
-                  <Icon
-                    name={mission.claimed ? 'check' : ready ? 'gift' : 'mission'}
-                    size={16}
-                    color={mission.claimed || ready ? colors.onAccent : colors.accent}
-                  />
-                </View>
-                <View style={styles.missionCopy}>
-                  <Text style={styles.missionTitle}>{mission.title}</Text>
-                  <Text style={styles.missionProgress}>
-                    {mission.claimed
-                      ? `${mission.progress}/${mission.goal} · +${mission.reward} collected`
-                      : ready
-                        ? `Done · claim +${mission.reward}`
-                        : `${mission.progress}/${mission.goal}`}
-                  </Text>
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${(mission.progress / mission.goal) * 100}%` }]} />
-                  </View>
-                </View>
-                {mission.claimed ? (
-                  <Text style={styles.missionReward}>Claimed</Text>
-                ) : ready ? (
-                  <Pressable
-                    disabled={claiming === mission.id}
-                    onPress={() => {
-                      setClaiming(mission.id);
-                      void wallet.claimMission(mission.id, mission.reward, mission.title).then((result) => {
-                        setClaiming('');
-                        if (result.earned > 0) {
-                          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                          setReward(`+${result.earned} claimed · you have ${result.points}`);
-                        }
-                      });
-                    }}
-                    style={({ pressed }) => [styles.claim, pressed && styles.pressed]}>
-                    <LinearGradient
-                      colors={gradients.accent}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      style={StyleSheet.absoluteFill}
-                    />
-                    <Text style={styles.claimText}>{claiming === mission.id ? '...' : `Claim +${mission.reward}`}</Text>
-                  </Pressable>
-                ) : (
-                  <Text style={styles.missionReward}>+{mission.reward}</Text>
-                )}
-              </View>
-            );
-          })}
-          {reward ? <Text style={styles.reward}>{reward}</Text> : null}
-        </View>
-
-        <Pressable
-          onPress={() => router.push('/skins')}
-          style={[styles.card, lookNames.length > 0 && styles.lookCardOn]}>
-          <View style={styles.walletHeader}>
-            <Text style={styles.cardTitle}>Your look</Text>
-            <Text style={styles.lookCta}>{lookNames.length > 0 ? 'Show off · skins' : 'Open skins'}</Text>
+            <Text style={styles.cardTitle}>Your friend</Text>
+            <Text style={styles.lookCta}>Talk</Text>
           </View>
           <View style={styles.lookRow}>
             <View style={[styles.swatch, { backgroundColor: look.skin }]} />
             <View style={[styles.swatch, { backgroundColor: look.hairColor }]} />
             <View style={[styles.swatch, { backgroundColor: look.cloth }]} />
-            <Text style={styles.lookText}>{lookPride}</Text>
+            <Text style={styles.lookText}>{chat.name}</Text>
           </View>
           <Text style={styles.lookMeta}>
-            {hairLabels[look.hair]} · {accessoryLabels[look.accessory]} · {wallet.points} points
+            {hairLabels[look.hair]} · {accessoryLabels[look.accessory]}
           </Text>
-          {pacing ? <Text style={styles.pacing}>{pacing}</Text> : null}
         </Pressable>
 
         <View style={styles.menu}>
-          <MenuRow icon="sparkles" label="Skins" detail="Spend points on looks" onPress={() => router.push('/skins')} />
+          <MenuRow icon="profile" label="Your friend" detail="Talk, and shape the figure" onPress={() => router.push('/companion')} />
+          <MenuRow icon="sparkles" label="Looks" detail="Not in this version" onPress={() => router.push('/skins')} />
           <MenuRow icon="store" label="Store" detail="Coins and VIP" onPress={() => router.push('/store')} />
           <MenuRow
             icon="preferences"
@@ -301,7 +113,7 @@ export default function ProfileScreen() {
           <MenuRow
             icon="support"
             label="Support"
-            detail="Chat with Lama, FAQ, and policies"
+            detail="FAQ and policies"
             onPress={() => router.push('/support')}
             last
           />

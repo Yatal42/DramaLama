@@ -6,7 +6,7 @@ import { Subpage } from '@/components/Subpage';
 import { colors } from '@/constants/theme';
 
 const rows: { icon: IconName; label: string; detail: string; href: '/companion' | '/legal'; params?: Record<string, string> }[] = [
-  { icon: 'support', label: 'Chat with Lama', detail: 'Billing, unlocks, playback', href: '/companion', params: { mode: 'support' } },
+  { icon: 'support', label: 'Your friend', detail: 'A conversation, when you want one', href: '/companion' },
   { icon: 'comment', label: 'FAQ', detail: 'Common questions', href: '/legal', params: { page: 'faq' } },
   { icon: 'edit', label: 'Terms of service', detail: 'The rules of the app', href: '/legal', params: { page: 'terms' } },
   { icon: 'settings', label: 'Privacy policy', detail: 'How data is used', href: '/legal', params: { page: 'privacy' } },

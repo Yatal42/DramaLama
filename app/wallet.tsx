@@ -12,7 +12,6 @@ export default function WalletScreen() {
     <Subpage title="My wallet">
       <View style={styles.balances}>
         <Stat label="Coins" value={String(wallet.coins)} />
-        <Stat label="Points" value={String(wallet.points)} />
         <Stat label={wallet.vipActive ? `Renews ${wallet.vipRenews}` : 'VIP status'} value={wallet.vipActive ? 'VIP' : 'Free'} />
       </View>
       <Pressable onPress={() => router.push('/store')} style={styles.store}>
@@ -20,10 +19,12 @@ export default function WalletScreen() {
         <Text style={styles.storeText}>Store</Text>
       </Pressable>
       <Text style={styles.heading}>History</Text>
-      {wallet.transactions.length === 0 ? (
-        <Text style={styles.empty}>Purchases, unlocks, and rewards show up here.</Text>
+      {wallet.transactions.filter((item) => item.currency === 'coins').length === 0 ? (
+        <Text style={styles.empty}>Purchases and unlocks show up here.</Text>
       ) : (
-        wallet.transactions.map((item) => <TransactionRow key={item.id} item={item} />)
+        wallet.transactions
+          .filter((item) => item.currency === 'coins')
+          .map((item) => <TransactionRow key={item.id} item={item} />)
       )}
     </Subpage>
   );

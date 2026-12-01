@@ -6,6 +6,7 @@ import { AppGates } from '@/components/AppGates';
 import { colors } from '@/constants/theme';
 import { AvatarProvider } from '@/context/Avatar';
 import { CatalogProvider } from '@/context/Catalog';
+import { CompanionChatProvider } from '@/context/CompanionChat';
 import { CommunityProvider } from '@/context/Community';
 import { InventoryProvider } from '@/context/Inventory';
 import { PlaybackProvider } from '@/context/Playback';
@@ -22,6 +23,7 @@ export default function RootLayout() {
           <WalletProvider>
             <AvatarProvider>
               <InventoryProvider>
+              <CompanionChatProvider>
               <CommunityProvider>
               <StatusBar style="light" />
               <AppGates>
@@ -51,6 +53,7 @@ export default function RootLayout() {
                 </Stack>
               </AppGates>
               </CommunityProvider>
+              </CompanionChatProvider>
               </InventoryProvider>
             </AvatarProvider>
           </WalletProvider>

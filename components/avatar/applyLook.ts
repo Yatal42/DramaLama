@@ -30,6 +30,22 @@ function tint(material: THREE.Material, color: string, intensity = 1) {
 
 const skinRoughness = 0.62;
 const skinMetalness = 0.02;
+const bakedHeadSkin = {
+  male: '#E4A48C',
+  female: '#CC8C6C',
+} as const;
+const skinTintTarget = new THREE.Color();
+const skinTintBase = new THREE.Color();
+
+function matchSkinColor(color: THREE.Color, skin: string, baked: string) {
+  skinTintTarget.set(skin);
+  skinTintBase.set(baked);
+  color.setRGB(
+    skinTintTarget.r / Math.max(skinTintBase.r, 1e-4),
+    skinTintTarget.g / Math.max(skinTintBase.g, 1e-4),
+    skinTintTarget.b / Math.max(skinTintBase.b, 1e-4),
+  );
+}
 
 function blocksSkin(meshName: string, matName: string) {
   if (meshName === 'Wolf3D_Teeth' || matName.includes('Teeth')) return true;
@@ -369,7 +385,8 @@ function headSkinMaterial(mesh: THREE.Mesh, look: AvatarLook) {
   }
 
   mat.map = originalMap;
-  mat.color.set('#ffffff');
+  if (originalMap) matchSkinColor(mat.color, look.skin, bakedHeadSkin[look.gender]);
+  else mat.color.set(look.skin);
   mat.roughness = skinRoughness;
   mat.metalness = skinMetalness;
   mat.needsUpdate = true;

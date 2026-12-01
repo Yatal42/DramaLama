@@ -1,16 +1,14 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStage, type AvatarFocus } from '@/components/avatar/AvatarStage';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 import { useAvatar } from '@/context/Avatar';
-import { useInventory } from '@/context/Inventory';
-import { useWallet } from '@/context/Wallet';
-import { equippedLabel } from '@/lib/skins';
+import { useCompanionChat } from '@/context/CompanionChat';
 import {
   accessoryLabels,
   type Accessory,
@@ -85,8 +83,8 @@ function differs(look: AvatarLook, patch: Partial<AvatarLook>) {
 export default function AvatarScreen() {
   const insets = useSafeAreaInsets();
   const { look, update, randomize, reset } = useAvatar();
-  const inventory = useInventory();
-  const { points, streak } = useWallet();
+  const chat = useCompanionChat();
+  const [draftName, setDraftName] = useState<string | null>(null);
   const [tab, setTab] = useState<LookPart>('body');
   const [open, setOpen] = useState(true);
   const [note, setNote] = useState<string | null>(null);
@@ -193,11 +191,22 @@ export default function AvatarScreen() {
           <Icon name="back" size={18} color={colors.text} />
         </Pressable>
         <View style={styles.headerCopy}>
-          <Text style={styles.title} numberOfLines={1}>
-            Create-A-Lama
-          </Text>
+          <TextInput
+            value={draftName ?? chat.name}
+            onChangeText={setDraftName}
+            onEndEditing={(event) => {
+              chat.rename(event.nativeEvent.text);
+              setDraftName(null);
+            }}
+            placeholder="Name your friend"
+            placeholderTextColor={colors.faint}
+            style={styles.title}
+            maxLength={18}
+            returnKeyType="done"
+            accessibilityLabel="Companion name"
+          />
           <Text style={styles.subtitle} numberOfLines={1}>
-            {points} points · {streak}-day streak
+            Shape your friend. This look is saved.
           </Text>
         </View>
         <Pressable
@@ -240,25 +249,6 @@ export default function AvatarScreen() {
           </View>
         </View>
       </View>
-
-      <Pressable
-        onPress={() => router.push('/skins')}
-        style={({ pressed }) => [styles.skinsEntry, pressed && styles.skinsEntryPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Skins"
-        accessibilityHint="Opens the skins shelf for more looks">
-        <View style={styles.skinsIcon}>
-          <Icon name="sparkles" size={18} color={colors.onAccent} />
-        </View>
-        <View style={styles.skinsCopy}>
-          <Text style={styles.skinsTitle}>Skins</Text>
-          <Text style={styles.skinsDetail} numberOfLines={1}>
-            {equippedLabel(inventory.equipped)} · More looks & options
-          </Text>
-        </View>
-        <Text style={styles.skinsCta}>Open</Text>
-        <Icon name="forward" size={16} color={colors.blush} />
-      </Pressable>
 
       <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 10) }]}>
         <Pressable
@@ -733,6 +723,8 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     letterSpacing: -0.3,
+    padding: 0,
+    width: '100%',
   },
   subtitle: {
     color: colors.muted,

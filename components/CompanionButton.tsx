@@ -71,7 +71,7 @@ export function CompanionButton() {
 
   return (
     <Pressable
-      accessibilityLabel="Talk to your Lama"
+      accessibilityLabel="Talk to your friend"
       onPress={() => router.push('/companion')}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
       <Animated.View style={{ transform: [{ scale }] }}>

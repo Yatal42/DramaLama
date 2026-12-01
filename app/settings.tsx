@@ -7,6 +7,7 @@ import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { clearStoredAvatar } from '@/context/Avatar';
+import { clearStoredCompanion } from '@/context/CompanionChat';
 import { clearStoredSkins } from '@/context/Inventory';
 import { clearStoredSearches } from '@/lib/useRecentSearches';
 
@@ -31,7 +32,7 @@ export default function SettingsScreen() {
   function erase() {
     Alert.alert(
       'Delete account?',
-      'This removes your profile, coins, points, unlocks, skins, comments, watch history, and companion look from this device.',
+      'This removes your profile, coins, unlocks, watch history, and your friend from this device.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -44,6 +45,7 @@ export default function SettingsScreen() {
             clearStoredSearches();
             clearStoredAvatar();
             clearStoredSkins();
+            clearStoredCompanion();
             router.replace('/');
           },
         },
@@ -61,7 +63,7 @@ export default function SettingsScreen() {
       />
       <Toggle
         label="Notifications"
-        detail="New episodes, check-in reminders, and support replies"
+        detail="New episodes of saved series, and continue watching"
         value={wallet.notifications}
         onChange={(value) => wallet.setPref({ notifications: value })}
       />

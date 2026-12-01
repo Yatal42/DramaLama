@@ -13,6 +13,11 @@ console.log(
 if (!env.betterAuthSecret) {
   console.log('Auth secret: missing BETTER_AUTH_SECRET. Guest sessions work locally and are not production.');
 }
+if (!env.companionLlmApiKey || !env.companionLlmBaseUrl || !env.companionLlmModel) {
+  console.log(
+    'Companion model: set COMPANION_LLM_API_KEY, COMPANION_LLM_BASE_URL, and COMPANION_LLM_MODEL. Until then /companion/messages returns 503 and the app replies on the device.',
+  );
+}
 
 serve({ fetch: app.fetch, port: env.port }, (info) => {
   console.log(`DramaLama API http://localhost:${info.port}`);

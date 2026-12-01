@@ -4,9 +4,11 @@ import { cors } from 'hono/cors';
 import { getAuth } from './auth';
 import { getDatabase } from './db/client';
 import { appleReady, googleReady, muxPlaybackReady, readEnv } from './env';
+import { companionLlmReady } from './lib/companionLlm';
 import { HttpError } from './lib/errors';
 import { authRoutes } from './routes/auth';
 import { catalogRoutes } from './routes/catalog';
+import { companionRoutes } from './routes/companion';
 import { meRoutes } from './routes/me';
 import { playbackRoutes } from './routes/playback';
 import { rewardRoutes } from './routes/rewards';
@@ -17,6 +19,7 @@ const routes = new Hono();
 routes.route('/', catalogRoutes);
 routes.route('/', authRoutes);
 routes.route('/', meRoutes);
+routes.route('/', companionRoutes);
 routes.route('/', playbackRoutes);
 routes.route('/', rewardRoutes);
 routes.route('/', storeRoutes);
@@ -56,6 +59,7 @@ app.get('/health', async (c) => {
     muxPlaybackConfigured: muxPlaybackReady(env),
     muxApiConfigured: Boolean(env.muxTokenId && env.muxTokenSecret),
     revenueCatConfigured: Boolean(env.revenueCatWebhookAuthorization),
+    companionLlmConfigured: companionLlmReady(env),
   });
 });
 

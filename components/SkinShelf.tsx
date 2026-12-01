@@ -42,9 +42,9 @@ export function SkinShelf() {
           {goal.swatch ? <View style={[styles.goalSwatch, { backgroundColor: goal.swatch }]} /> : <View style={styles.goalSwatchEmpty} />}
         </View>
       ) : (
-        <Text style={styles.hint}>Every look is yours. Equip any of them on the lama.</Text>
+        <Text style={styles.hint}>Every look is yours. Equip any of them on your friend.</Text>
       )}
-      <Text style={styles.hint}>Owned looks stay yours. Equip changes the lama. Points are not sold in the store.</Text>
+      <Text style={styles.hint}>Owned looks stay yours. Equip changes your friend. The chat stays free. Points are not sold in the store.</Text>
       <Pressable onPress={() => router.navigate('/profile')} hitSlop={6}>
         <Text style={styles.earn}>Earn more on Profile</Text>
       </Pressable>

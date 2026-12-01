@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Subpage } from '@/components/Subpage';
 import { colors } from '@/constants/theme';
 import { useCatalog } from '@/context/Catalog';
-import { quizPoints, useWallet, type Taste } from '@/context/Wallet';
+import { useWallet, type Taste } from '@/context/Wallet';
 import { dismissQuizPrompt } from '@/lib/quizSession';
 const timeOptions = ['Commute', 'A break', 'Before sleep'];
 const lengthOptions: { id: Taste['length']; label: string }[] = [
@@ -36,9 +36,8 @@ export default function PreferencesScreen() {
   function finish() {
     if (!ready) return;
     dismissQuizPrompt();
-    const earned = wallet.completeQuiz();
+    wallet.completeQuiz();
     router.back();
-    if (earned > 0) return;
   }
 
   return (
@@ -47,9 +46,7 @@ export default function PreferencesScreen() {
       footer={
         <View style={styles.footer}>
           <Pressable onPress={() => ready && finish()} style={[styles.finish, !ready && styles.finishOff]}>
-            <Text style={styles.finishText}>
-              {wallet.serverBacked || wallet.taste.rewarded ? 'Save changes' : `Finish · +${quizPoints} points`}
-            </Text>
+            <Text style={styles.finishText}>{wallet.taste.completed ? 'Save changes' : 'Finish'}</Text>
           </Pressable>
           <Pressable
             onPress={() => {
@@ -61,7 +58,7 @@ export default function PreferencesScreen() {
         </View>
       }>
       <Text style={styles.lead}>
-        Pick what you like. Home and search use this, and you can change it any time. Points are awarded once.
+        Pick what you like. Home and search use this, and you can change it any time.
       </Text>
       <Question title="Favorite genres">
         <Chips options={genreOptions} selected={draft.genres} onToggle={(value) => update({ genres: toggle(draft.genres, value) })} />

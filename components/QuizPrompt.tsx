@@ -1,7 +1,6 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '@/constants/theme';
-import { quizPoints, useWallet } from '@/context/Wallet';
 
 export function QuizPrompt({
   visible,
@@ -12,16 +11,13 @@ export function QuizPrompt({
   onSkip: () => void;
   onStart: () => void;
 }) {
-  const wallet = useWallet();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onSkip}>
       <View style={styles.root}>
         <View style={styles.card}>
           <Text style={styles.title}>What should we play next?</Text>
           <Text style={styles.body}>
-            {wallet.serverBacked
-              ? 'Five quick picks, and Home starts matching series to your taste. You can skip and do it later from Profile.'
-              : `Five quick picks, and Home starts matching series to your taste. Finish it once for +${quizPoints} points. You can skip and do it later from Profile.`}
+            Five quick picks, and Home starts matching series to your taste. You can skip and do it later from Profile.
           </Text>
           <Pressable onPress={onStart} style={styles.primary}>
             <Text style={styles.primaryText}>Take the quiz</Text>

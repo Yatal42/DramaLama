@@ -99,14 +99,7 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
     setDraft('');
     setReplyTo(null);
     setError('');
-    const earned = wallet.rewardComment();
-    setToast(
-      earned > 0
-        ? `+${earned} points for commenting`
-        : wallet.serverBacked
-          ? 'Comment posted.'
-          : 'Daily comment points are used up. The comment is still posted.',
-    );
+    setToast('Comment posted.');
   }
 
   function report(row: Row) {
@@ -156,11 +149,7 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
             hitSlop={8}
             style={styles.like}
             onPress={() => {
-              const likedNow = community.toggleLike(item.id);
-              if (likedNow) {
-                const earned = wallet.rewardLike();
-                if (earned > 0) setToast(`+${earned} points for the like`);
-              }
+              community.toggleLike(item.id);
             }}>
             <Icon name={isLiked ? 'heartFill' : 'heart'} size={16} color={isLiked ? colors.accent : colors.muted} />
             <Text style={styles.likeCount}>{formatCount(item.likes + (isLiked ? 1 : 0))}</Text>
@@ -194,7 +183,7 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
 
           {toast ? (
             <View style={styles.toast}>
-              <Icon name="points" size={16} color={colors.gold} />
+              <Icon name="check" size={16} color={colors.gold} />
               <Text style={styles.toastText}>{toast}</Text>
             </View>
           ) : null}

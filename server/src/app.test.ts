@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 
+import { setCompanionCompletionForTests } from './lib/companionLlm';
+
 process.env.DRAMALAMA_DB = 'pglite';
 process.env.PGLITE_MEMORY = '1';
 process.env.BETTER_AUTH_SECRET = 'test-secret-test-secret-test-secret';
 process.env.BETTER_AUTH_URL = 'http://localhost:8787';
 delete process.env.DATABASE_URL;
+delete process.env.COMPANION_LLM_API_KEY;
+delete process.env.COMPANION_LLM_BASE_URL;
+delete process.env.COMPANION_LLM_MODEL;
 
 const { app, prepareDatabase } = await import('./app');
 
@@ -33,6 +38,7 @@ test('health reports the embedded database and missing vendors', async () => {
   assert.equal(body.muxPlaybackConfigured, false);
   assert.equal(body.revenueCatConfigured, false);
   assert.equal(body.appleConfigured, false);
+  assert.equal(body.companionLlmConfigured, false);
 });
 
 test('home is seeded from the demo catalog', async () => {
@@ -269,4 +275,120 @@ test('points are granted once and skins spend them', async () => {
   const claimedBody = await claimed.json();
   assert.equal(claimedBody.claimedMissions.includes('checkin'), true);
   assert.equal(claimedBody.points, 23);
+});
+
+const companionPayload = {
+  memory: {
+    companionName: 'Lama',
+    viewerName: 'Dana',
+    lookSummary: 'woman, long hair, black outfit',
+    equippedSkins: ['Sand'],
+  },
+  messages: [
+    { role: 'companion', text: 'Hey Dana. Talk to me.' },
+    { role: 'viewer', text: 'What should I watch tonight?' },
+  ],
+};
+
+test('companion messages require a session', async () => {
+  const response = await app.request('/companion/messages', json(companionPayload));
+  assert.equal(response.status, 401);
+  const duplicate = await app.request('/api/companion/messages', json(companionPayload));
+  assert.equal(duplicate.status, 401);
+});
+
+test('companion does not call out when the model key is missing', async () => {
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    calls.push(url);
+    return original(input, init);
+  }) as typeof fetch;
+  process.env.COMPANION_LLM_BASE_URL = 'https://llm.example/v1';
+  process.env.COMPANION_LLM_MODEL = 'should-not-run';
+  delete process.env.COMPANION_LLM_API_KEY;
+  try {
+    const guestResponse = await app.request('/auth/guest', json({ deviceId: 'device-companion-key', platform: 'ios' }));
+    const guest = await guestResponse.json();
+    assert.equal(guestResponse.status, 200);
+    const token = guest.token as string;
+    const response = await app.request('/companion/messages', json(companionPayload, token));
+    const body = await response.json();
+    assert.equal(response.status, 503);
+    assert.equal(body.error, 'companion_unavailable');
+    assert.equal(
+      calls.some((url) => url.includes('llm.example') || url.includes('/chat/completions')),
+      false,
+    );
+
+    process.env.COMPANION_LLM_API_KEY = 'test-key';
+    delete process.env.COMPANION_LLM_MODEL;
+    const noModel = await app.request('/companion/messages', json(companionPayload, token));
+    assert.equal(noModel.status, 503);
+    assert.equal(
+      calls.some((url) => url.includes('llm.example') || url.includes('/chat/completions')),
+      false,
+    );
+  } finally {
+    globalThis.fetch = original;
+    delete process.env.COMPANION_LLM_API_KEY;
+    delete process.env.COMPANION_LLM_BASE_URL;
+    delete process.env.COMPANION_LLM_MODEL;
+    setCompanionCompletionForTests(undefined);
+  }
+});
+
+test('companion returns catalog ids from a mocked provider', async () => {
+  let calls = 0;
+  let seen: Array<{ role: string; content: string }> = [];
+  setCompanionCompletionForTests({
+    async complete(messages) {
+      calls += 1;
+      seen = messages;
+      return JSON.stringify({
+        text: 'Start with these, then tell me if they hit.',
+        seriesIds: ['ceo-contract', 'The Twin Who Came Back', 'not-a-show', 'secret-wife'],
+      });
+    },
+  });
+  process.env.COMPANION_LLM_API_KEY = 'test-key';
+  process.env.COMPANION_LLM_BASE_URL = 'https://llm.example/v1';
+  process.env.COMPANION_LLM_MODEL = 'test-model';
+  try {
+    const guestResponse = await app.request('/auth/guest', json({ deviceId: 'device-companion-mock', platform: 'ios' }));
+    const guest = await guestResponse.json();
+    const token = guest.token as string;
+    const response = await app.request('/companion/messages', json(companionPayload, token));
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(calls, 1);
+    assert.match(seen[0].content, /You are Lama/);
+    assert.match(seen[0].content, /Her name is Dana/);
+    assert.match(seen[0].content, /long hair/);
+    assert.match(seen[0].content, /No account facts were sent/);
+    assert.match(seen[0].content, /ceo-contract — The CEO's Contract Bride/);
+    assert.equal(seen[1].content, 'Hey Dana. Talk to me.');
+    assert.equal(seen[2].content, 'What should I watch tonight?');
+    assert.deepEqual(body, {
+      text: 'Start with these, then tell me if they hit.',
+      seriesIds: ['ceo-contract', 'twin-return', 'secret-wife'],
+    });
+    const duplicate = await app.request('/api/companion/messages', json(companionPayload, token));
+    assert.equal(duplicate.status, 200);
+    assert.deepEqual(await duplicate.json(), body);
+
+    setCompanionCompletionForTests({
+      async complete() {
+        return 'not json';
+      },
+    });
+    const broken = await app.request('/companion/messages', json(companionPayload, token));
+    assert.equal(broken.status, 502);
+  } finally {
+    setCompanionCompletionForTests(undefined);
+    delete process.env.COMPANION_LLM_API_KEY;
+    delete process.env.COMPANION_LLM_BASE_URL;
+    delete process.env.COMPANION_LLM_MODEL;
+  }
 });

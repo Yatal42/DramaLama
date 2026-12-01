@@ -479,17 +479,10 @@ export function applyMorphs(root: THREE.Object3D, look: AvatarLook) {
 
   if (isHumanAvatar(root)) {
     applyHumanBodyBones(root, look);
-    const head = root.getObjectByName('Head');
-    if (head) head.scale.set(1, 1, 1);
-    for (const name of ['LeftEye', 'RightEye', 'EyeLeft', 'EyeRight'] as const) {
-      const node = root.getObjectByName(name);
-      if (!node) continue;
-      node.scale.set(1, 1, 1);
-      if (node.userData.bindPos) {
-        const bind = node.userData.bindPos as THREE.Vector3;
-        node.position.copy(bind);
-      }
-    }
+    const profile = faceProfile(look);
+    applyHumanFaceBones(root, profile);
+    applyHumanFaceMorphs(root, profile);
+    sculptHumanHead(root, profile);
     return;
   }
 

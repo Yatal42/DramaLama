@@ -11,8 +11,11 @@ import { Icon, type IconName } from '@/components/Icon';
 import { colors, gradients, shadow } from '@/constants/theme';
 import { useAvatar } from '@/context/Avatar';
 import { useCompanionChat } from '@/context/CompanionChat';
+import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { accessoryLabels, hairLabels } from '@/lib/avatar';
+import { buildMissions } from '@/lib/missions';
+import { checkInPoints } from '@/lib/rewards';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -77,6 +80,8 @@ export default function ProfileScreen() {
           </View>
         </Pressable>
 
+        <EarnCoins />
+
         <Pressable onPress={() => router.push('/companion')} style={styles.card}>
           <View style={styles.walletHeader}>
             <Text style={styles.cardTitle}>Your friend</Text>
@@ -120,6 +125,74 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
       <CompanionButton />
+    </View>
+  );
+}
+
+function EarnCoins() {
+  const wallet = useWallet();
+  const { entries } = usePlayback();
+  const missions = buildMissions({
+    checkedInToday: wallet.checkedInToday,
+    commentsToday: wallet.commentsToday,
+    entries,
+    claimed: wallet.claimedMissions,
+  });
+
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>Earn coins</Text>
+      <Pressable
+        disabled={wallet.checkedInToday}
+        onPress={() => {
+          void wallet.checkIn();
+        }}
+        style={[styles.checkIn, wallet.checkedInToday && styles.checkInDone]}>
+        {wallet.checkedInToday ? null : (
+          <LinearGradient
+            colors={gradients.accent}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        )}
+        <Text style={[styles.checkInText, wallet.checkedInToday && styles.checkInTextDone]}>
+          {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInPoints} coins`}
+        </Text>
+      </Pressable>
+      {missions.map((mission) => {
+        const ready = mission.progress >= mission.goal && !mission.claimed;
+        return (
+          <View key={mission.id} style={[styles.mission, ready && styles.missionReady]}>
+            <View style={styles.missionCopy}>
+              <Text style={styles.missionTitle}>{mission.title}</Text>
+              <Text style={styles.missionProgress}>
+                {mission.progress}/{mission.goal}
+              </Text>
+            </View>
+            <Text style={styles.missionReward}>+{mission.reward}</Text>
+            {mission.claimed ? (
+              <Text style={styles.missionQuiet}>Claimed</Text>
+            ) : ready ? (
+              <Pressable
+                onPress={() => {
+                  void wallet.claimMission(mission.id, mission.reward, mission.title);
+                }}
+                style={styles.claim}>
+                <LinearGradient
+                  colors={gradients.accent}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <Text style={styles.claimText}>Claim</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.missionQuiet}>Not yet</Text>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }

@@ -37,6 +37,13 @@ const muxPlaybackIds: Record<string, string> = {
   'ten-thousand-dollar-bet-7': '3LRuQuaZB02m2zgeI68g46FFDPakqmb301xBuMrdFc2os',
   'ten-thousand-dollar-bet-8': 'N8fo4G027v5y5JD9GfYBrW1D5mjTcRmLIJZGkynunaZo',
   'ten-thousand-dollar-bet-9': '7wUKwzWLGNc00DSQTjujR4Jzcz6saUzEDnlAfqHbHnzU',
+  'stolen-by-the-outlaw-elf-1': '0237BvSQYKQmsZCwP3dbyTPbbDKYHIiAqPLUtgMMKoOY',
+  'stolen-by-the-outlaw-elf-2': 'IEqpqld8P4BNNiQF32cig7i6HG01FMglFwj01SimVkz9k',
+  'stolen-by-the-outlaw-elf-3': '2ETpDzlyOlspCWYwrG4ptV01faeYT31C7a6lk9on12024',
+  'stolen-by-the-outlaw-elf-4': '74k8Clp01FXc2dNaqMYfnDExhvT01005NxlM3g6ngNfpos',
+  'stolen-by-the-outlaw-elf-5': 'gyGdY00D5lGKENFT8KwTviTFMQZR2Op5IxbFjXKJ2SEA',
+  'stolen-by-the-outlaw-elf-6': 'ceagDwhIL9XAtbSm4OWyJNT7PVgy76Do3Sct1Euu02Yk',
+  'better-than-him-1': 'RHJVdmw312vZUxNeCfdQrxGzjFHLsWXTZTxYhocurN8',
 };
 
 export async function seedCatalog() {

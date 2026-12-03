@@ -11,6 +11,7 @@ import {
   subscriptions,
   wallets,
 } from '../db/schema';
+import { welcomeCoins } from '../../../lib/rewards';
 import { HttpError } from './errors';
 import { newId } from './ids';
 import { shopSkin } from './skins';
@@ -75,12 +76,41 @@ export async function walletView(userId: string): Promise<WalletView> {
   };
 }
 
+export async function grantWelcome(userId: string) {
+  const { db } = await getDatabase();
+  await db.transaction(async (tx) => {
+    const key = `welcome:${userId}`;
+    const [existing] = await tx
+      .select({ id: ledgerEntries.id })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.idempotencyKey, key));
+    const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+    if (!wallet || existing) return;
+    await tx.insert(ledgerEntries).values({
+      id: newId(),
+      userId,
+      currency: 'coins_bonus',
+      amount: welcomeCoins,
+      reason: 'welcome',
+      refType: 'user',
+      refId: userId,
+      idempotencyKey: key,
+      createdAt: new Date(),
+    });
+    await tx
+      .update(wallets)
+      .set({ bonusCoins: wallet.bonusCoins + welcomeCoins })
+      .where(eq(wallets.userId, userId));
+  });
+}
+
 function ledgerTitle(reason: string, refId: string | null) {
   if (reason === 'purchase') return 'Coin purchase';
   if (reason === 'unlock') return 'Episode unlock';
   if (reason === 'refund') return 'Refund';
   if (reason === 'ad') return 'Ad reward';
   if (reason === 'admin') return 'Adjustment';
+  if (reason === 'welcome') return 'Welcome gift';
   if (reason === 'checkin') return 'Daily check-in';
   if (reason === 'mission') {
     if (refId === 'checkin') return 'Show up today';

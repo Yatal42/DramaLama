@@ -46,10 +46,14 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const listRef = useRef<FlatList<Episode>>(null);
   const autoTried = useRef('');
   const booted = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initialIndex = Math.max(
     0,
     show.episodes.findIndex((item) => item.id === episodeId),
   );
+  const pageRef = useRef(initialIndex);
+  const heightRef = useRef(0);
+  const acceptScroll = useRef(initialIndex === 0);
   const [initialStart] = useState(() => {
     const saved = getProgress(show.id);
     return saved && saved.episodeId === show.episodes[initialIndex].id ? saved.positionSec : 0;
@@ -77,8 +81,38 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
     });
   }
 
-  function jumpTo(target: number, animated: boolean) {
+  function rememberPage(next: number) {
+    if (next === pageRef.current) return;
+    pageRef.current = next;
     setFinished(false);
+    setPaywallFor(null);
+    setIndex(next);
+    const episode = show.episodes[next];
+    if (episode) maybeAutoUnlock(episode);
+  }
+
+  function applyOffset(offsetY: number) {
+    const pageHeight = heightRef.current;
+    if (pageHeight <= 0) return;
+    const next = Math.min(show.episodes.length - 1, Math.max(0, Math.round(offsetY / pageHeight)));
+    if (Math.abs(offsetY - next * pageHeight) > 48) return;
+    if (!acceptScroll.current) {
+      if (next === pageRef.current) acceptScroll.current = true;
+      return;
+    }
+    rememberPage(next);
+  }
+
+  function noteOffset(offsetY: number) {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    settleTimer.current = setTimeout(() => applyOffset(offsetY), 140);
+  }
+
+  function jumpTo(target: number, animated: boolean) {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    acceptScroll.current = true;
+    setFinished(false);
+    pageRef.current = target;
     setIndex(target);
     const episode = show.episodes[target];
     if (episode) maybeAutoUnlock(episode);
@@ -96,11 +130,23 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
     return () => clearTimeout(handle);
   }, [justUnlocked]);
 
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      acceptScroll.current = true;
+    }, 600);
+    return () => {
+      clearTimeout(handle);
+      if (settleTimer.current) clearTimeout(settleTimer.current);
+    };
+  }, []);
+
   return (
     <View
       style={styles.screen}
       onLayout={(event) => {
-        setHeight(event.nativeEvent.layout.height);
+        const nextHeight = event.nativeEvent.layout.height;
+        heightRef.current = nextHeight;
+        setHeight(nextHeight);
         if (!booted.current) {
           booted.current = true;
           maybeAutoUnlock(show.episodes[index]);
@@ -120,14 +166,10 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
           initialNumToRender={1}
           maxToRenderPerBatch={2}
           getItemLayout={(_, itemIndex) => ({ length: height, offset: height * itemIndex, index: itemIndex })}
+          onScroll={(event) => noteOffset(event.nativeEvent.contentOffset.y)}
           onMomentumScrollEnd={(event) => {
-            const next = Math.round(event.nativeEvent.contentOffset.y / height);
-            if (next !== index) {
-              setFinished(false);
-              setIndex(next);
-              const episode = show.episodes[next];
-              if (episode) maybeAutoUnlock(episode);
-            }
+            if (settleTimer.current) clearTimeout(settleTimer.current);
+            applyOffset(event.nativeEvent.contentOffset.y);
           }}
           renderItem={({ item, index: itemIndex }) => (
             <ShortPage
@@ -161,7 +203,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
 
       {locked && !paywallVisible ? (
         <View pointerEvents="box-none" style={styles.lockOverlay}>
-          <View style={styles.lockCard}>
+          <View pointerEvents="box-none" style={styles.lockCard}>
             <Icon name="lock" size={28} color={colors.gold} />
             <Text style={styles.lockTitle}>Episode {current.number} is locked</Text>
             <Text style={styles.lockBody}>{show.coinPrice} coins · you have {wallet.coins}</Text>

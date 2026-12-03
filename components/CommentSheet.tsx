@@ -100,6 +100,7 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
     setReplyTo(null);
     setError('');
     setToast('Comment posted.');
+    wallet.rewardComment();
   }
 
   function report(row: Row) {

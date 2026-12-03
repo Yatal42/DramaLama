@@ -43,8 +43,8 @@ function build(input: SeriesInput): Series {
   const { episodeTitles, episodeVideoUrls, episodeDurations, freeEpisodeCount, coinPrice, ...rest } = input;
   return {
     ...rest,
-    freeEpisodeCount: freeEpisodeCount ?? episodeTitles.length,
-    coinPrice: coinPrice ?? 20,
+    freeEpisodeCount: freeEpisodeCount ?? 1,
+    coinPrice: coinPrice ?? 10,
     poster: `https://picsum.photos/seed/dramashorts-${input.id}/600/900`,
     episodes: episodeTitles.map((title, index) => {
       const number = index + 1;
@@ -72,6 +72,8 @@ const inputs: SeriesInput[] = [
     likes: 0,
     rating: 0,
     accent: '#B2344F',
+    freeEpisodeCount: 1,
+    coinPrice: 10,
     episodeTitles: ['Sweet Nothing'],
     episodeDurations: [146],
     episodeVideoUrls: [driveVideo('17HzVMu_Qne7Hnlt5JlzScmSed-kuLD9T')],
@@ -88,6 +90,8 @@ const inputs: SeriesInput[] = [
     likes: 0,
     rating: 0,
     accent: '#5B3FA8',
+    freeEpisodeCount: 1,
+    coinPrice: 10,
     episodeTitles: [
       'The Citadel Heist',
       'Stolen by the Outlaw Elf',
@@ -130,6 +134,8 @@ const inputs: SeriesInput[] = [
       'The Computer Lab Aftermath',
     ],
     episodeDurations: [71, 72, 62, 63, 62, 62, 48, 62, 66],
+    freeEpisodeCount: 1,
+    coinPrice: 10,
     episodeVideoUrls: [
       driveVideo('13t3fWat6F-bw9R5DYIhr21d2aQvXrszt'),
       driveVideo('1zg4Jf9f0l0AuW1M0nTwF5ddYqPaR8Apu'),

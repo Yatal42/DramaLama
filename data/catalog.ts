@@ -27,30 +27,33 @@ export type Series = {
   mature?: boolean;
 };
 
-const clips = ['https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'];
+function driveVideo(fileId: string) {
+  return `https://drive.usercontent.google.com/download?id=${fileId}&export=download`;
+}
 
 type SeriesInput = Omit<Series, 'episodes' | 'poster' | 'freeEpisodeCount' | 'coinPrice'> & {
-  episodeCount: number;
   episodeTitles: string[];
+  episodeVideoUrls: string[];
+  episodeDurations: number[];
   freeEpisodeCount?: number;
   coinPrice?: number;
 };
 
-function build(input: SeriesInput, order: number): Series {
-  const { episodeCount, episodeTitles, freeEpisodeCount, coinPrice, ...rest } = input;
+function build(input: SeriesInput): Series {
+  const { episodeTitles, episodeVideoUrls, episodeDurations, freeEpisodeCount, coinPrice, ...rest } = input;
   return {
     ...rest,
-    freeEpisodeCount: freeEpisodeCount ?? 5,
-    coinPrice: coinPrice ?? 20,
+    freeEpisodeCount: freeEpisodeCount ?? 1,
+    coinPrice: coinPrice ?? 10,
     poster: `https://picsum.photos/seed/dramashorts-${input.id}/600/900`,
-    episodes: Array.from({ length: episodeCount }, (_, index) => {
+    episodes: episodeTitles.map((title, index) => {
       const number = index + 1;
       return {
         id: `${input.id}-${number}`,
         number,
-        title: episodeTitles[index] ?? `Episode ${number}`,
-        durationSec: 15,
-        videoUrl: clips[(order + index) % clips.length],
+        title,
+        durationSec: episodeDurations[index] ?? 0,
+        videoUrl: episodeVideoUrls[index],
       };
     }),
   };
@@ -58,130 +61,92 @@ function build(input: SeriesInput, order: number): Series {
 
 const inputs: SeriesInput[] = [
   {
-    id: 'ceo-contract',
-    title: "The CEO's Contract Bride",
-    tagline: 'Married on paper. Falling for real.',
-    synopsis:
-      'Dana signs a one-year marriage contract with the cold CEO of the company she works for. There is only one rule: no falling in love. By the end of the first week, the rule starts to crack.',
-    genre: 'Romance',
-    tags: ['Contract marriage', 'CEO', 'Enemies to lovers'],
-    badge: 'Hot',
-    views: 48_200_000,
-    likes: 1_930_000,
-    rating: 9.4,
-    accent: '#B2344F',
-    episodeCount: 60,
-    episodeTitles: ['The Signature', 'Rule Number One', 'Family Dinner', 'The Ring', 'Who Is She?'],
-  },
-  {
-    id: 'twin-return',
-    title: 'The Twin Who Came Back',
-    tagline: 'She was supposed to disappear. She came back with a plan.',
-    synopsis:
-      'Ten years ago Maya vanished and her twin sister took her place. Now Maya returns under a new name, and she is the only one who knows what really happened that night.',
-    genre: 'Revenge',
-    tags: ['Revenge', 'Double identity', 'Family secret'],
-    badge: 'New',
-    views: 31_700_000,
-    likes: 1_210_000,
-    rating: 9.2,
-    accent: '#5B3FA8',
-    episodeCount: 45,
-    episodeTitles: ['The New Name', 'Mirror', 'The Invitation', 'That Night'],
-  },
-  {
-    id: 'secret-wife',
-    title: 'The Secret Wife',
-    tagline: 'Three years of marriage no one knows about.',
-    synopsis:
-      'Ronnie is secretly married to the heir of a hotel empire. When his family starts looking for a bride for him, she has to decide whether to reveal everything or quietly disappear.',
+    id: 'better-than-him',
+    title: 'Better Than Him',
+    tagline: 'Sweet Nothing.',
+    synopsis: 'Content-team preview. One episode: Sweet Nothing.',
     genre: 'Drama',
-    tags: ['Secret marriage', 'Billionaire', 'Family'],
-    badge: 'Exclusive',
-    views: 27_900_000,
-    likes: 984_000,
-    rating: 9.1,
-    accent: '#9C5A2E',
-    episodeCount: 50,
-    episodeTitles: ['The Ring in the Drawer', 'The Dinner', 'The Chosen Bride'],
-  },
-  {
-    id: 'wolf-heir',
-    title: 'Heir of the Wolf',
-    tagline: 'One full moon changed the whole bloodline.',
-    synopsis:
-      'Aaron grew up as the outcast of the pack. On the night of the full moon he turns out to be the true heir, and everyone who mocked him starts to be afraid.',
-    genre: 'Fantasy',
-    tags: ['Werewolf', 'Heir', 'Hidden powers'],
-    views: 22_400_000,
-    likes: 802_000,
-    rating: 8.9,
-    accent: '#2F6B5E',
-    episodeCount: 40,
-    episodeTitles: ['The Outcast', 'Full Moon', 'The Mark'],
-  },
-  {
-    id: 'noa-key',
-    title: "Noa's Key",
-    tagline: 'One key. Two apartments.',
-    synopsis:
-      'Noa finds a key in an old coat that opens the apartment above hers. The light is on, the kettle is warm, and no one is there.',
-    genre: 'Thriller',
-    tags: ['Mystery', 'Neighbors', 'Plot twist'],
-    badge: 'Hot',
-    views: 18_600_000,
-    likes: 655_000,
-    rating: 9.0,
-    accent: '#3E6B8A',
-    episodeCount: 30,
-    episodeTitles: ['The Coat', 'The Floor Above', 'Someone Came Back'],
-  },
-  {
-    id: 'last-light',
-    title: 'Last Light',
-    tagline: 'A night shift at a neighborhood radio station.',
-    synopsis:
-      'Michelle broadcasts alone after midnight. On the third night, a caller describes her street in real time. She can hang up, or keep the microphone on.',
-    genre: 'Thriller',
-    tags: ['Late night', 'Radio', 'Psychological'],
-    mature: true,
-    views: 9_800_000,
-    likes: 341_000,
-    rating: 8.7,
-    accent: '#C46B4A',
-    episodeCount: 24,
-    episodeTitles: ['The Open Line', 'Who Is Listening', 'After Sign-Off'],
-  },
-  {
-    id: 'three-silence',
-    title: 'Silent Until Sunset',
-    tagline: 'A vow of silence until the sun goes down.',
-    synopsis:
-      'Adam and Lia agree not to speak until the end of the day. Everything they need to say lives in glances, notes, and a door left half open.',
-    genre: 'Romance',
-    tags: ['Slow burn', 'Couples', 'Summer'],
+    tags: ['Preview'],
     badge: 'New',
-    views: 6_300_000,
-    likes: 288_000,
-    rating: 8.8,
-    accent: '#A3476A',
-    episodeCount: 18,
-    episodeTitles: ['The Note on the Table', 'The Half-Open Door', 'Until Sunset'],
+    views: 0,
+    likes: 0,
+    rating: 0,
+    accent: '#B2344F',
+    freeEpisodeCount: 1,
+    coinPrice: 10,
+    episodeTitles: ['Sweet Nothing'],
+    episodeDurations: [146],
+    episodeVideoUrls: [driveVideo('17HzVMu_Qne7Hnlt5JlzScmSed-kuLD9T')],
   },
   {
-    id: 'midnight-chef',
-    title: 'Midnight Chef',
-    tagline: 'A restaurant that opens only when everyone is asleep.',
-    synopsis:
-      'Leo cooks in secret in the kitchen of a closed restaurant. Every night one guest arrives with a strange request, and every dish solves a different problem in his life.',
-    genre: 'Comedy',
-    tags: ['Food', 'Feel-good', 'Late night'],
-    views: 4_100_000,
-    likes: 196_000,
-    rating: 8.6,
-    accent: '#B8862F',
-    episodeCount: 20,
-    episodeTitles: ['The First Guest', 'Soup for a Broken Heart', 'Late Dessert'],
+    id: 'stolen-by-the-outlaw-elf',
+    title: 'Stolen by the Outlaw Elf',
+    tagline: 'The citadel heist.',
+    synopsis: 'Content-team preview. Six episodes, from the citadel heist through the midnight squall.',
+    genre: 'Fantasy',
+    tags: ['Elf', 'Fantasy'],
+    badge: 'Hot',
+    views: 0,
+    likes: 0,
+    rating: 0,
+    accent: '#5B3FA8',
+    freeEpisodeCount: 1,
+    coinPrice: 10,
+    episodeTitles: [
+      'The Citadel Heist',
+      'Stolen by the Outlaw Elf',
+      'The Hollow',
+      'The Bioluminescent Thermal Lake',
+      'The Mountain Shelter',
+      'The Midnight Squall',
+    ],
+    episodeDurations: [87, 102, 100, 111, 118, 67],
+    episodeVideoUrls: [
+      driveVideo('1M99A8DjDohPqjF5eOTJnFBE-OJUQpZDi'),
+      driveVideo('1JxrIv2BRwRWERItH5km3pRSdstHs6ZEk'),
+      driveVideo('1miJPQOvHBvDqbBiAG2puI5MYZQWTfozX'),
+      driveVideo('1lx_2LemqFUxbHFYLn8Z_eio7ZAkuc079'),
+      driveVideo('1NO-DvR8G56m7dLHLKZr7qzF95lxaJKzk'),
+      driveVideo('1tlubZRmFuC7jGsKS1F4fBNLk0pQUQt7s'),
+    ],
+  },
+  {
+    id: 'ten-thousand-dollar-bet',
+    title: 'The Ten Thousand Dollar Bet',
+    tagline: 'The ten-thousand dollar bet.',
+    synopsis: 'Content-team preview. Nine episodes, from the bet through the computer lab.',
+    genre: 'Drama',
+    tags: ['Bet'],
+    badge: 'Exclusive',
+    views: 0,
+    likes: 0,
+    rating: 0,
+    accent: '#9C5A2E',
+    episodeTitles: [
+      'The Ten-Thousand Dollar Bet',
+      'The Reckoning',
+      'The Lockdown',
+      'The Grand Exit',
+      'The Penthouse Sanctuary',
+      'The Terms of Surrender',
+      'The Midnight Escape',
+      'The Quad Confrontation',
+      'The Computer Lab Aftermath',
+    ],
+    episodeDurations: [71, 72, 62, 63, 62, 62, 48, 62, 66],
+    freeEpisodeCount: 1,
+    coinPrice: 10,
+    episodeVideoUrls: [
+      driveVideo('13t3fWat6F-bw9R5DYIhr21d2aQvXrszt'),
+      driveVideo('1zg4Jf9f0l0AuW1M0nTwF5ddYqPaR8Apu'),
+      driveVideo('1LcH0HxoZ1U_QRGtjCgY5vrIQ_VQIaAro'),
+      driveVideo('1YTXtjWmsAq6P-JN0RM3nm-MhyTf8m5PF'),
+      driveVideo('1RHgfb8c5B3Pz_PI5FsRuG2_jzaHc465y'),
+      driveVideo('1KmWAMYCoVYSGgowTs3-YLIwpKXTZbofD'),
+      driveVideo('1GhY1xd6D-Mu_q59BV4GWYXndoU2EuHGk'),
+      driveVideo('1xCeHKPYN6RCjbRY2oDZBdomr3wajRkgN'),
+      driveVideo('1mt8BFHZQG4bFqREm-gdmFdoHUbphjQrk'),
+    ],
   },
 ];
 
@@ -203,7 +168,7 @@ export const genreDescriptions: Record<string, string> = {
   Drama: 'Family secrets and big moments',
   Thriller: "Twists you won't see coming",
   Revenge: "They're back, and this time they have a plan",
-  Fantasy: 'Werewolves, heirs, and hidden powers',
+  Fantasy: 'Outlaws, heists, and hidden places',
   Comedy: 'Light laughs for the end of the day',
 };
 
@@ -271,7 +236,7 @@ function inCollection(show: Series, rule: CollectionRule) {
   return Boolean(rule.badge || rule.badges || rule.maxEpisodes !== undefined || rule.minEpisodes !== undefined);
 }
 
-export const popularSearches = ['CEO', 'Revenge', 'Werewolf', 'Contract marriage', 'Family secret', 'Mystery'];
+export const popularSearches = ['Elf', 'Outlaw', 'Bet', 'Heist', 'Penthouse', 'Hollow'];
 
 function normalize(value: string) {
   return value

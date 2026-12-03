@@ -1,3 +1,4 @@
+export const welcomeCoins = 40;
 export const checkInPoints = 10;
 export const streakBonusPoints = 50;
 export const episodeFinishPoints = 8;

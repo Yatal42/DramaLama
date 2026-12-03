@@ -27,6 +27,25 @@ const collectionSeed = collectionCatalog.map((item) => ({
   rule: item.rule,
 }));
 
+const muxPlaybackIds: Record<string, string> = {
+  'ten-thousand-dollar-bet-1': 'd6oTAK6bQar5i8IqIanznGY0000vQYfQ5mz001vupYhNHY',
+  'ten-thousand-dollar-bet-2': 'bOi7gWIHg9G9j7aqqS1Q7naq02luFh4PIfZFy102JSWlI',
+  'ten-thousand-dollar-bet-3': 'UaJwBknY01PSoNhWJSH02018uDhLpQkSxmGnPouUoaMdWM',
+  'ten-thousand-dollar-bet-4': '02JIxSr02UbyNnW8dHLKhG01o1Vzcv9mViW1ln3imxhIPg',
+  'ten-thousand-dollar-bet-5': '01PmflS9s8aPwPqJASps9BIy8cbiY4wUz0192Nsa2SUrk',
+  'ten-thousand-dollar-bet-6': '9XqHfcsfUViucMcYq019A2eqPatR2OBKiJ300F8u4eswo',
+  'ten-thousand-dollar-bet-7': '3LRuQuaZB02m2zgeI68g46FFDPakqmb301xBuMrdFc2os',
+  'ten-thousand-dollar-bet-8': 'N8fo4G027v5y5JD9GfYBrW1D5mjTcRmLIJZGkynunaZo',
+  'ten-thousand-dollar-bet-9': '7wUKwzWLGNc00DSQTjujR4Jzcz6saUzEDnlAfqHbHnzU',
+  'stolen-by-the-outlaw-elf-1': '0237BvSQYKQmsZCwP3dbyTPbbDKYHIiAqPLUtgMMKoOY',
+  'stolen-by-the-outlaw-elf-2': 'IEqpqld8P4BNNiQF32cig7i6HG01FMglFwj01SimVkz9k',
+  'stolen-by-the-outlaw-elf-3': '2ETpDzlyOlspCWYwrG4ptV01faeYT31C7a6lk9on12024',
+  'stolen-by-the-outlaw-elf-4': '74k8Clp01FXc2dNaqMYfnDExhvT01005NxlM3g6ngNfpos',
+  'stolen-by-the-outlaw-elf-5': 'gyGdY00D5lGKENFT8KwTviTFMQZR2Op5IxbFjXKJ2SEA',
+  'stolen-by-the-outlaw-elf-6': 'ceagDwhIL9XAtbSm4OWyJNT7PVgy76Do3Sct1Euu02Yk',
+  'better-than-him-1': 'RHJVdmw312vZUxNeCfdQrxGzjFHLsWXTZTxYhocurN8',
+};
+
 export async function seedCatalog() {
   const { db } = await getDatabase();
   const genreNames = [...new Set(seriesList.map((show) => show.genre))];
@@ -119,7 +138,8 @@ export async function seedCatalog() {
       number: episode.number,
       title: episode.title,
       durationSec: episode.durationSec,
-      devPlaybackUrl: episode.videoUrl,
+      muxPlaybackId: muxPlaybackIds[episode.id] ?? null,
+      devPlaybackUrl: muxPlaybackIds[episode.id] ? null : episode.videoUrl,
       subtitleTracks: [] as string[],
     })),
   );
@@ -132,6 +152,7 @@ export async function seedCatalog() {
         set: {
           title: sql`excluded.title`,
           durationSec: sql`excluded.duration_sec`,
+          muxPlaybackId: sql`COALESCE(excluded.mux_playback_id, ${episodes.muxPlaybackId})`,
           devPlaybackUrl: sql`excluded.dev_playback_url`,
         },
       });

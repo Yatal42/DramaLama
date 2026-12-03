@@ -205,7 +205,7 @@ function ShortPlayer({
           <Pressable
             onPress={() => {
               setFailed(false);
-              player.replace(episode.videoUrl);
+              player.replace(source);
               player.play();
             }}
             style={styles.retry}>

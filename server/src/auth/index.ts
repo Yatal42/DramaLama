@@ -8,6 +8,7 @@ import { accounts, sessions, users, verifications, wallets } from '../db/schema'
 import { appleReady, googleReady, readEnv } from '../env';
 import { moveGuestData } from '../lib/account';
 import { newCustomerId } from '../lib/ids';
+import { grantWelcome } from '../lib/money';
 
 let authPromise: ReturnType<typeof createAuth> | null = null;
 
@@ -85,6 +86,7 @@ async function createAuth() {
               .insert(wallets)
               .values({ userId: user.id, paidCoins: 0, bonusCoins: 0, points: 0 })
               .onConflictDoNothing();
+            await grantWelcome(user.id);
           },
         },
       },

@@ -34,11 +34,12 @@ type Row = {
 
 type CommentSheetProps = {
   episode: Episode;
+  seriesId: string;
   visible: boolean;
   onClose: () => void;
 };
 
-export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
+export function CommentSheet({ episode, seriesId, visible, onClose }: CommentSheetProps) {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
   const community = useCommunity();
@@ -99,8 +100,9 @@ export function CommentSheet({ episode, visible, onClose }: CommentSheetProps) {
     setDraft('');
     setReplyTo(null);
     setError('');
-    setToast('Comment posted.');
     wallet.rewardComment();
+    void wallet.rewardSeriesComment(seriesId);
+    setToast('Comment posted.');
   }
 
   function report(row: Row) {

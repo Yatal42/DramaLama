@@ -157,7 +157,7 @@ function EarnCoins() {
           />
         )}
         <Text style={[styles.checkInText, wallet.checkedInToday && styles.checkInTextDone]}>
-          {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInPoints} coins`}
+          {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInPoints} points`}
         </Text>
       </Pressable>
       {missions.map((mission) => {
@@ -170,7 +170,7 @@ function EarnCoins() {
                 {mission.progress}/{mission.goal}
               </Text>
             </View>
-            <Text style={styles.missionReward}>+{mission.reward}</Text>
+            <Text style={styles.missionReward}>+{mission.reward} pts</Text>
             {mission.claimed ? (
               <Text style={styles.missionQuiet}>Claimed</Text>
             ) : ready ? (

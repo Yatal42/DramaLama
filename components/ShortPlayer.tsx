@@ -1,19 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRail } from '@/components/ActionRail';
+import { useVideoPlayer, VideoView } from '@/components/episodePlayer';
 import { CommentSheet } from '@/components/CommentSheet';
 import { Icon } from '@/components/Icon';
-import { Poster } from '@/components/Poster';
 import { colors, gradients } from '@/constants/theme';
 import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import type { Episode, Series } from '@/data/catalog';
 import { totalComments } from '@/data/comments';
-import { fetchPlayback } from '@/lib/api';
 import { apiEnabled } from '@/lib/apiConfig';
+import { openingStill } from '@/lib/openingStill';
+import { loadPlaybackUrl, peekPlaybackUrl } from '@/lib/preloadPlayback';
 
 type ShortPageProps = {
   show: Series;
@@ -32,40 +32,41 @@ type ShortPageProps = {
   info: ReactNode;
   onEpisodes: () => void;
   onEnded?: () => void;
+  onChromeVisible?: (visible: boolean) => void;
 };
 
+const chromeIdleMs = 10_000;
+
 function usePlaybackSource(episodeId: string, fallback: string, enabled: boolean) {
-  const [url, setUrl] = useState<string | null>(apiEnabled ? null : fallback);
+  const [fetched, setFetched] = useState<{ id: string; url: string | null } | null>(null);
   useEffect(() => {
-    if (!apiEnabled) return;
+    if (!apiEnabled || !enabled || peekPlaybackUrl(episodeId)) return;
     let cancelled = false;
-    setUrl(null);
-    if (!enabled) return () => {
-      cancelled = true;
-    };
-    fetchPlayback(episodeId)
-      .then((result) => {
-        if (cancelled) return;
-        if (result?.status === 'ready' && result.url) setUrl(result.url);
-      })
-      .catch(() => {});
+    void loadPlaybackUrl(episodeId).then((next) => {
+      if (!cancelled) setFetched({ id: episodeId, url: next });
+    });
     return () => {
       cancelled = true;
     };
   }, [enabled, episodeId]);
-  return apiEnabled ? url : fallback;
+  if (!apiEnabled) return fallback;
+  if (!enabled) return null;
+  const cached = peekPlaybackUrl(episodeId);
+  if (cached) return cached;
+  return fetched?.id === episodeId ? fetched.url : null;
 }
 
 export function ShortPage(props: ShortPageProps) {
   const source = usePlaybackSource(props.episode.id, props.episode.videoUrl, props.near && !props.locked);
+  const still = openingStill({ episodePoster: props.episode.poster, seriesPoster: props.show.poster });
   if (!props.near || props.locked || !source) {
     return (
-      <View style={[styles.page, { height: props.height }]}>
-        <Poster show={props.show} radius={0} showBadge={false} showMeta={false} style={styles.fill} />
+      <View style={[styles.page, { height: props.height, backgroundColor: props.show.accent }]}>
+        <OpeningStill uri={still} />
       </View>
     );
   }
-  return <ShortPlayer key={source} {...props} source={source} />;
+  return <ShortPlayer key={source} {...props} source={source} still={still} />;
 }
 
 function ShortPlayer({
@@ -84,25 +85,40 @@ function ShortPlayer({
   info,
   onEpisodes,
   onEnded,
-}: ShortPageProps & { source: string }) {
+  onChromeVisible,
+  still,
+}: ShortPageProps & { source: string; still: string | null }) {
   const { markProgress } = usePlayback();
   const community = useCommunity();
   const commentTotal = totalComments(episode.id, community.count(episode.id));
   const player = useVideoPlayer(source, (instance) => {
     instance.timeUpdateEventInterval = 0.25;
     instance.loop = loop;
+    applyOpening(instance, still);
+    applyFastStart(instance);
   });
   const [playing, setPlaying] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [pictureIn, setPictureIn] = useState(false);
   const [failed, setFailed] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(episode.durationSec);
   const [trackWidth, setTrackWidth] = useState(1);
   const [wasActive, setWasActive] = useState(active);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [chromeEpoch, setChromeEpoch] = useState(0);
+  const [chromeOpacity] = useState(() => new Animated.Value(1));
+  const chromeSession = `${episode.id}:${active}:${playing}:${commentsOpen}`;
+  const [trackedSession, setTrackedSession] = useState(chromeSession);
+  if (trackedSession !== chromeSession) {
+    setTrackedSession(chromeSession);
+    setChromeHidden(false);
+  }
+  const chrome = !chromeHidden;
   const startedRef = useRef(false);
   const handleEnded = useEffectEvent(() => onEnded?.());
+  const reportChrome = useEffectEvent((visible: boolean) => onChromeVisible?.(visible));
 
   if (active !== wasActive) {
     setWasActive(active);
@@ -111,19 +127,26 @@ function ShortPlayer({
 
   useEffect(() => {
     const subs = [
-      player.addListener('playingChange', ({ isPlaying }) => setPlaying(isPlaying)),
+      player.addListener('playingChange', ({ isPlaying }) => {
+        setPlaying(isPlaying);
+        if (isPlaying) setPictureIn(true);
+      }),
       player.addListener('timeUpdate', ({ currentTime }) => setPosition(currentTime)),
       player.addListener('sourceLoad', ({ duration: loaded }) => {
         if (loaded > 0) setDuration(loaded);
       }),
       player.addListener('statusChange', ({ status }) => {
-        setLoading(status === 'loading');
         setFailed(status === 'error');
       }),
       player.addListener('playToEnd', () => handleEnded()),
     ];
     return () => subs.forEach((sub) => sub.remove());
   }, [player]);
+
+  useEffect(() => {
+    if (!pictureIn) return;
+    liftFastStart(player);
+  }, [pictureIn, player]);
 
   useEffect(() => {
     setRate(player, playbackRate);
@@ -148,6 +171,25 @@ function ShortPlayer({
   }, [active, player, startAt]);
 
   useEffect(() => {
+    Animated.timing(chromeOpacity, {
+      toValue: chrome ? 1 : 0,
+      duration: 280,
+      useNativeDriver: true,
+    }).start();
+  }, [chrome, chromeOpacity]);
+
+  useEffect(() => {
+    if (!active) return;
+    reportChrome(chrome);
+  }, [active, chrome]);
+
+  useEffect(() => {
+    if (!active || !playing || commentsOpen || chromeHidden) return;
+    const handle = setTimeout(() => setChromeHidden(true), chromeIdleMs);
+    return () => clearTimeout(handle);
+  }, [active, playing, commentsOpen, chromeHidden, chromeEpoch, episode.id]);
+
+  useEffect(() => {
     if (!trackProgress || !active || !playing) return;
     const handle = setInterval(() => {
       markProgress(show.id, episode.id, player.currentTime);
@@ -165,6 +207,11 @@ function ShortPlayer({
       <Pressable
         style={styles.fill}
         onPress={() => {
+          if (!chrome) {
+            setChromeHidden(false);
+            setChromeEpoch((value) => value + 1);
+            return;
+          }
           if (playing) {
             setUserPaused(true);
             player.pause();
@@ -178,18 +225,20 @@ function ShortPlayer({
           style={styles.video}
           contentFit="cover"
           nativeControls={false}
+          playsInline
           surfaceType="textureView"
+          onFirstFrameRender={() => setPictureIn(true)}
         />
       </Pressable>
 
-      <LinearGradient pointerEvents="none" colors={gradients.topFade} style={styles.topFade} />
-      <LinearGradient pointerEvents="none" colors={gradients.bottomFade} style={styles.bottomFade} />
+      {still && !pictureIn ? <OpeningStill uri={still} /> : null}
 
-      {active && loading && !failed ? (
-        <View pointerEvents="none" style={styles.center}>
-          <ActivityIndicator color={colors.text} size="large" />
-        </View>
-      ) : null}
+      <Animated.View pointerEvents="none" style={[styles.topFade, { opacity: chromeOpacity }]}>
+        <LinearGradient colors={gradients.topFade} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.bottomFade, { opacity: chromeOpacity }]}>
+        <LinearGradient colors={gradients.bottomFade} style={StyleSheet.absoluteFill} />
+      </Animated.View>
 
       {userPaused && !playing ? (
         <View pointerEvents="none" style={styles.center}>
@@ -214,7 +263,12 @@ function ShortPlayer({
         </View>
       ) : null}
 
-      <View pointerEvents="box-none" style={[styles.overlay, { paddingBottom: bottomInset + 14 }]}>
+      <Animated.View
+        pointerEvents={chrome ? 'box-none' : 'none'}
+        onTouchStart={() => {
+          if (chrome) setChromeEpoch((value) => value + 1);
+        }}
+        style={[styles.overlay, { paddingBottom: bottomInset + 14, opacity: chromeOpacity }]}>
         <View pointerEvents="box-none" style={styles.overlayRow}>
           <View pointerEvents="box-none" style={styles.info}>
             {info}
@@ -247,22 +301,49 @@ function ShortPlayer({
             <View style={[styles.trackFill, { width: `${ratio * 100}%` }]} />
           </View>
         </Pressable>
-      </View>
+      </Animated.View>
 
-      <CommentSheet episode={episode} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
+      <CommentSheet episode={episode} seriesId={show.id} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
     </View>
   );
 }
 
-function seek(target: VideoPlayer, time: number) {
+function OpeningStill({ uri }: { uri: string | null }) {
+  if (!uri) return null;
+  return (
+    <View pointerEvents="none" style={styles.fill} testID="opening-still">
+      <Image source={{ uri }} style={styles.fill} resizeMode="cover" accessibilityLabel="Opening image" />
+    </View>
+  );
+}
+
+function applyOpening(instance: object, uri: string | null) {
+  if (!uri || !('poster' in instance)) return;
+  (instance as { poster: string }).poster = uri;
+}
+
+function applyFastStart(instance: object) {
+  if (!('maxResolution' in instance)) return;
+  (instance as { maxResolution: { width: number; height: number } | null }).maxResolution = {
+    width: 1,
+    height: 1,
+  };
+}
+
+function liftFastStart(instance: object) {
+  if (!('maxResolution' in instance)) return;
+  (instance as { maxResolution: null }).maxResolution = null;
+}
+
+function seek(target: { currentTime: number }, time: number) {
   target.currentTime = time;
 }
 
-function setRate(target: VideoPlayer, rate: number) {
+function setRate(target: { playbackRate: number }, rate: number) {
   target.playbackRate = rate;
 }
 
-function setMuted(target: VideoPlayer, value: boolean) {
+function setMuted(target: { muted: boolean }, value: boolean) {
   target.muted = value;
 }
 

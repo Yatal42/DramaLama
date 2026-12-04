@@ -33,7 +33,13 @@ export type HomeSeries = Omit<Series, 'episodes'> & {
 export async function fetchPlayback(episodeId: string) {
   const token = getToken() ?? (await ensureGuest());
   if (!token) return null;
-  const result = await api<{ status: string; mode?: string; url?: string | null; production?: boolean }>(
+  const result = await api<{
+    status: string;
+    mode?: string;
+    url?: string | null;
+    expiresAt?: string | null;
+    production?: boolean;
+  }>(
     `/episodes/${encodeURIComponent(episodeId)}/playback`,
     {},
     token,

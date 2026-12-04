@@ -15,6 +15,9 @@ import { useWallet } from '@/context/Wallet';
 import { useCatalog } from '@/context/Catalog';
 import type { Episode, Series } from '@/data/catalog';
 import { goBack } from '@/lib/nav';
+import { episodeCoinPrice } from '@/lib/rewards';
+import { nextPlayableEpisode } from '@/lib/nextPreload';
+import { preloadUnlockedEpisode } from '@/lib/preloadPlayback';
 import { dismissQuizPrompt, quizPromptDismissed } from '@/lib/quizSession';
 
 const speeds = [1, 1.25, 1.5, 2];
@@ -67,21 +70,35 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const [paywallFor, setPaywallFor] = useState<string | null>(null);
   const [quizOpen, setQuizOpen] = useState(false);
   const [justUnlocked, setJustUnlocked] = useState(false);
+  const [adRunning, setAdRunning] = useState(false);
+  const [chromeOn, setChromeOn] = useState(true);
+  const [chromeIndex, setChromeIndex] = useState(index);
+  if (chromeIndex !== index) {
+    setChromeIndex(index);
+    setChromeOn(true);
+  }
   const current = show.episodes[index];
   const locked = !wallet.canWatch(show, current);
   const paywallVisible = locked && paywallFor === current.id;
+  const nextEpisode = nextPlayableEpisode(show.episodes, index, (episode) => wallet.canWatch(show, episode));
+
+  useEffect(() => {
+    if (!focused || !nextEpisode) return;
+    preloadUnlockedEpisode(nextEpisode.id, nextEpisode.videoUrl, true);
+  }, [focused, nextEpisode]);
 
   function maybeAutoUnlock(episode: Episode) {
     if (wallet.canWatch(show, episode)) return;
-    if (!wallet.autoUnlock || wallet.coins < show.coinPrice) return;
+    if (!wallet.autoUnlock || wallet.coins < episodeCoinPrice) return;
     if (autoTried.current === episode.id) return;
     autoTried.current = episode.id;
-    void wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`).then((result) => {
+    void wallet.unlockWithCoins(episode.id, episodeCoinPrice, `${show.title} · Ep. ${episode.number}`).then((result) => {
       if (result.ok) setJustUnlocked(true);
     });
   }
 
   function rememberPage(next: number) {
+    if (adRunning) return;
     if (next === pageRef.current) return;
     pageRef.current = next;
     setFinished(false);
@@ -109,6 +126,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   }
 
   function jumpTo(target: number, animated: boolean) {
+    if (adRunning) return;
     if (settleTimer.current) clearTimeout(settleTimer.current);
     acceptScroll.current = true;
     setFinished(false);
@@ -159,6 +177,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
           extraData={`${index}-${focused}-${sheet}-${finished}-${speed}-${muted}-${wallet.captions}-${locked}`}
           keyExtractor={(item) => item.id}
           pagingEnabled
+          scrollEnabled={!adRunning}
           showsVerticalScrollIndicator={false}
           decelerationRate="fast"
           initialScrollIndex={initialIndex}
@@ -183,6 +202,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
               locked={!wallet.canWatch(show, item)}
               muted={muted}
               captions={wallet.captions}
+              onChromeVisible={itemIndex === index ? setChromeOn : undefined}
               trackProgress
               bottomInset={insets.bottom}
               onEpisodes={() => setSheet(true)}
@@ -205,16 +225,20 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
         <View pointerEvents="box-none" style={styles.lockOverlay}>
           <View pointerEvents="box-none" style={styles.lockCard}>
             <Icon name="lock" size={28} color={colors.gold} />
-            <Text style={styles.lockTitle}>Episode {current.number} is locked</Text>
-            <Text style={styles.lockBody}>{show.coinPrice} coins · you have {wallet.coins}</Text>
+            <Text style={styles.lockTitle}>פרק {current.number} נעול</Text>
+            <Text style={styles.lockBody}>{episodeCoinPrice} מטבעות · יש לך {wallet.coins}</Text>
             <Pressable onPress={() => setPaywallFor(current.id)} style={styles.finaleButton}>
-              <Text style={styles.finaleButtonText}>Pay {show.coinPrice} coins to watch</Text>
+              <Text style={styles.finaleButtonText}>
+                {wallet.coins >= episodeCoinPrice ? `שלמו ${episodeCoinPrice} מטבעות` : 'צפו בפרסומת או הפעילו מנוי'}
+              </Text>
             </Pressable>
           </View>
         </View>
       ) : null}
 
-      <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
+      <View
+        pointerEvents={chromeOn ? 'auto' : 'none'}
+        style={[styles.top, { paddingTop: insets.top + 6, opacity: chromeOn ? 1 : 0 }]}>
         <Pressable onPress={goBack} hitSlop={10} style={styles.topButton}>
           <Icon name="back" size={20} color={colors.text} />
         </Pressable>
@@ -270,7 +294,11 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
         show={show}
         episode={current}
         visible={paywallVisible}
-        onClose={() => setPaywallFor(null)}
+        onClose={() => {
+          if (adRunning) return;
+          setPaywallFor(null);
+        }}
+        onAdActive={setAdRunning}
         onUnlocked={() => {
           setPaywallFor(null);
           setJustUnlocked(true);

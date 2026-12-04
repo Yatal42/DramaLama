@@ -15,6 +15,8 @@ import { useWallet } from '@/context/Wallet';
 import { useCatalog } from '@/context/Catalog';
 import type { Episode, Series } from '@/data/catalog';
 import { goBack } from '@/lib/nav';
+import { nextPlayableEpisode } from '@/lib/nextPreload';
+import { preloadUnlockedEpisode } from '@/lib/preloadPlayback';
 import { dismissQuizPrompt, quizPromptDismissed } from '@/lib/quizSession';
 
 const speeds = [1, 1.25, 1.5, 2];
@@ -70,6 +72,12 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
   const current = show.episodes[index];
   const locked = !wallet.canWatch(show, current);
   const paywallVisible = locked && paywallFor === current.id;
+  const nextEpisode = nextPlayableEpisode(show.episodes, index, (episode) => wallet.canWatch(show, episode));
+
+  useEffect(() => {
+    if (!focused || !nextEpisode) return;
+    preloadUnlockedEpisode(nextEpisode.id, nextEpisode.videoUrl, true);
+  }, [focused, nextEpisode]);
 
   function maybeAutoUnlock(episode: Episode) {
     if (wallet.canWatch(show, episode)) return;

@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,8 @@ import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
 import { openEpisode } from '@/lib/nav';
+import { nextPlayableEpisode } from '@/lib/nextPreload';
+import { preloadUnlockedEpisode } from '@/lib/preloadPlayback';
 
 export default function ForYouScreen() {
   const insets = useSafeAreaInsets();
@@ -23,12 +25,22 @@ export default function ForYouScreen() {
   const [muted, setMuted] = useState(false);
   const [sheetShow, setSheetShow] = useState<Series | null>(null);
   const safeIndex = Math.min(index, Math.max(feed.length - 1, 0));
+  const upcoming = nextPlayableEpisode(feed, safeIndex, (show) => {
+    const episode = show.episodes[0];
+    return Boolean(episode && wallet.canWatch(show, episode));
+  });
+
+  useEffect(() => {
+    const episode = upcoming?.episodes[0];
+    if (!focused || !episode) return;
+    preloadUnlockedEpisode(episode.id, episode.videoUrl, true);
+  }, [focused, upcoming]);
 
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
       return () => setFocused(false);
-    }, []),
+    }, [setFocused]),
   );
 
   return (

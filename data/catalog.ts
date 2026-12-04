@@ -4,6 +4,7 @@ export type Episode = {
   title: string;
   durationSec: number;
   videoUrl: string;
+  poster?: string;
 };
 
 export type Badge = 'Hot' | 'New' | 'Exclusive';

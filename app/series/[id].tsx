@@ -22,6 +22,7 @@ import { usePlayback } from '@/context/Playback';
 import { useCatalog } from '@/context/Catalog';
 import { totalComments } from '@/data/comments';
 import { goBack, openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
+import { episodeCoinPrice } from '@/lib/rewards';
 import { formatCount } from '@/lib/time';
 
 export default function SeriesScreen() {
@@ -147,7 +148,7 @@ export default function SeriesScreen() {
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Episodes</Text>
             <Text style={styles.sectionMeta}>
-              {show.freeEpisodeCount} free · then {show.coinPrice} coins ·{' '}
+              {show.freeEpisodeCount} free · then {episodeCoinPrice} coins ·{' '}
               {formatCount(
                 show.episodes.reduce(
                   (sum, episode) => sum + totalComments(episode.id, community.count(episode.id)),

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { readBody } from '../lib/http';
+import { dismissWelcome, grantSeriesCommentCoins } from '../lib/money';
 import { buySkin, checkIn, claimMission, equipSkin, resolvePlayDate, rewardEpisode, skinsView } from '../lib/points';
 import { requireUser } from './auth';
 
@@ -24,6 +25,17 @@ rewardRoutes.post('/me/missions/:id/claim', async (c) => {
   const user = await requireUser(c.req.header('authorization'), c.req.raw.headers);
   const body = await readBody(c, dayBody, 'Mission claim was not valid.');
   return c.json(await claimMission(user.id, c.req.param('id'), resolvePlayDate(body.localDate)));
+});
+
+rewardRoutes.post('/me/welcome/dismiss', async (c) => {
+  const user = await requireUser(c.req.header('authorization'), c.req.raw.headers);
+  await dismissWelcome(user.id);
+  return c.json({ ok: true });
+});
+
+rewardRoutes.post('/me/series/:id/comment-reward', async (c) => {
+  const user = await requireUser(c.req.header('authorization'), c.req.raw.headers);
+  return c.json(await grantSeriesCommentCoins(user.id, c.req.param('id')));
 });
 
 rewardRoutes.post('/me/episodes/:id/reward', async (c) => {

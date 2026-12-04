@@ -11,7 +11,13 @@ import {
   subscriptions,
   wallets,
 } from '../db/schema';
-import { welcomeCoins } from '../../../lib/rewards';
+import {
+  episodeCoinPrice,
+  seriesCommentCoinCap,
+  seriesCommentCoins,
+  seriesCommentSeriesCap,
+  welcomeCoins,
+} from '../../../lib/rewards';
 import { HttpError } from './errors';
 import { newId } from './ids';
 import { shopSkin } from './skins';
@@ -27,6 +33,8 @@ export type WalletView = {
   vipUntil: string | null;
   vipPlan: string | null;
   unlocked: string[];
+  welcomePopupPending: boolean;
+  commentSeriesRewarded: number;
   transactions: Array<{ id: string; title: string; amount: number; currency: 'coins' | 'points'; at: number }>;
 };
 
@@ -48,6 +56,10 @@ export async function walletView(userId: string): Promise<WalletView> {
     ? (await db.select().from(products).where(eq(products.id, subscription.productId)))[0]
     : undefined;
   const owned = await db.select().from(entitlements).where(eq(entitlements.userId, userId));
+  const commentGrants = await db
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(and(eq(ledgerEntries.userId, userId), eq(ledgerEntries.reason, 'series_comment')));
   const entries = await db
     .select()
     .from(ledgerEntries)
@@ -64,6 +76,8 @@ export async function walletView(userId: string): Promise<WalletView> {
     points: wallet?.points ?? 0,
     ...vip,
     unlocked: owned.map((row) => row.episodeId),
+    welcomePopupPending: wallet?.welcomePopupPending ?? false,
+    commentSeriesRewarded: commentGrants.length,
     transactions: entries
       .filter((entry) => entry.currency === 'coins_paid' || entry.currency === 'coins_bonus' || entry.currency === 'points')
       .map((entry) => ({
@@ -99,9 +113,80 @@ export async function grantWelcome(userId: string) {
     });
     await tx
       .update(wallets)
-      .set({ bonusCoins: wallet.bonusCoins + welcomeCoins })
+      .set({ bonusCoins: wallet.bonusCoins + welcomeCoins, welcomePopupPending: true })
       .where(eq(wallets.userId, userId));
   });
+}
+
+export async function dismissWelcome(userId: string) {
+  const { db } = await getDatabase();
+  await db.update(wallets).set({ welcomePopupPending: false }).where(eq(wallets.userId, userId));
+}
+
+export async function grantSeriesCommentCoins(userId: string, seriesId: string) {
+  const { db } = await getDatabase();
+  const [show] = await db.select().from(series).where(eq(series.id, seriesId));
+  if (!show || show.status !== 'live') throw new HttpError(404, 'not_found', 'Series not found.');
+  try {
+    return await db.transaction(async (tx) => {
+      const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+      if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+      const coins = wallet.paidCoins + wallet.bonusCoins;
+      const grants = await tx
+        .select({ id: ledgerEntries.id, key: ledgerEntries.idempotencyKey })
+        .from(ledgerEntries)
+        .where(and(eq(ledgerEntries.userId, userId), eq(ledgerEntries.reason, 'series_comment')));
+      const key = `series-comment:${userId}:${seriesId}`;
+      if (grants.some((row) => row.key === key)) {
+        return { earned: 0, coins, capped: false, seriesId, commentSeriesRewarded: grants.length };
+      }
+      if (grants.length >= seriesCommentSeriesCap || grants.length * seriesCommentCoins >= seriesCommentCoinCap) {
+        return { earned: 0, coins, capped: true, seriesId, commentSeriesRewarded: grants.length };
+      }
+      await tx.insert(ledgerEntries).values({
+        id: newId(),
+        userId,
+        currency: 'coins_bonus',
+        amount: seriesCommentCoins,
+        reason: 'series_comment',
+        refType: 'series',
+        refId: seriesId,
+        idempotencyKey: key,
+        createdAt: new Date(),
+      });
+      const bonusCoins = wallet.bonusCoins + seriesCommentCoins;
+      await tx.update(wallets).set({ bonusCoins }).where(eq(wallets.userId, userId));
+      return {
+        earned: seriesCommentCoins,
+        coins: wallet.paidCoins + bonusCoins,
+        capped: false,
+        seriesId,
+        commentSeriesRewarded: grants.length + 1,
+      };
+    });
+  } catch (error) {
+    if (!isUniqueError(error)) throw error;
+    const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
+    const grants = await db
+      .select({ id: ledgerEntries.id })
+      .from(ledgerEntries)
+      .where(and(eq(ledgerEntries.userId, userId), eq(ledgerEntries.reason, 'series_comment')));
+    return {
+      earned: 0,
+      coins: (wallet?.paidCoins ?? 0) + (wallet?.bonusCoins ?? 0),
+      capped: grants.length >= seriesCommentSeriesCap,
+      seriesId,
+      commentSeriesRewarded: grants.length,
+    };
+  }
+}
+
+function isUniqueError(error: unknown) {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+  const code = record.code ?? record.cause?.code;
+  const message = `${record.message ?? ''} ${record.cause?.message ?? ''}`.toLowerCase();
+  return code === '23505' || message.includes('duplicate');
 }
 
 function ledgerTitle(reason: string, refId: string | null) {
@@ -111,6 +196,7 @@ function ledgerTitle(reason: string, refId: string | null) {
   if (reason === 'ad') return 'Ad reward';
   if (reason === 'admin') return 'Adjustment';
   if (reason === 'welcome') return 'Welcome gift';
+  if (reason === 'series_comment') return 'Comment';
   if (reason === 'checkin') return 'Daily check-in';
   if (reason === 'mission') {
     if (refId === 'checkin') return 'Show up today';
@@ -128,9 +214,8 @@ async function episodePrice(tx: Tx, episodeId: string) {
   if (!episode) throw new HttpError(404, 'not_found', 'Episode not found.');
   const [show] = await tx.select().from(series).where(eq(series.id, episode.seriesId));
   if (!show || show.status !== 'live') throw new HttpError(404, 'not_found', 'Episode not found.');
-  const price = episode.coinPriceOverride ?? show.coinPrice;
   const free = episode.number <= show.freeEpisodeCount;
-  return { episode, show, price, free };
+  return { episode, show, price: episodeCoinPrice, free };
 }
 
 async function hasVip(tx: Tx, userId: string) {
@@ -221,6 +306,39 @@ export async function unlockWithCoins(userId: string, episodeId: string, idempot
     await tx.update(wallets).set({ paidCoins, bonusCoins }).where(eq(wallets.userId, userId));
     return { unlocked: true, charged: priced.price, paidCoins, bonusCoins, price: priced.price };
   });
+}
+
+export async function grantAdUnlock(userId: string, episodeId: string) {
+  const { db } = await getDatabase();
+  try {
+    return await db.transaction(async (tx) => {
+    const priced = await episodePrice(tx, episodeId);
+    const [owned] = await tx
+      .select()
+      .from(entitlements)
+      .where(and(eq(entitlements.userId, userId), eq(entitlements.episodeId, episodeId)));
+    const vip = await hasVip(tx, userId);
+    if (owned || priced.free || vip) {
+      return {
+        unlocked: true,
+        episodeId,
+        source: owned?.source ?? (vip ? 'vip' : 'free'),
+      };
+    }
+    await tx.insert(entitlements).values({
+      id: newId(),
+      userId,
+      episodeId,
+      source: 'ad',
+      ledgerEntryId: null,
+      createdAt: new Date(),
+    });
+    return { unlocked: true, episodeId, source: 'ad' as const };
+    });
+  } catch (error) {
+    if (!isUniqueError(error)) throw error;
+    return { unlocked: true, episodeId, source: 'ad' as const };
+  }
 }
 
 export type StoreEvent = {
@@ -425,7 +543,7 @@ export async function accessToEpisode(userId: string, episodeId: string) {
   if (!episode) throw new HttpError(404, 'not_found', 'Episode not found.');
   const [show] = await db.select().from(series).where(eq(series.id, episode.seriesId));
   if (!show || show.status !== 'live') throw new HttpError(404, 'not_found', 'Episode not found.');
-  const price = episode.coinPriceOverride ?? show.coinPrice;
+  const price = episodeCoinPrice;
   if (episode.number <= show.freeEpisodeCount) {
     return { allowed: true as const, episode, show, price, source: 'free' as const };
   }

@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { HttpError } from '../lib/errors';
 import { readBody } from '../lib/http';
-import { unlockWithCoins, walletView } from '../lib/money';
+import { grantAdUnlock, unlockWithCoins, walletView } from '../lib/money';
 import { playbackFor } from '../lib/playback';
 import { allow } from '../lib/rateLimit';
 import { requireUser } from './auth';
@@ -11,6 +11,10 @@ import { requireUser } from './auth';
 const unlockBody = z.object({
   method: z.literal('coins'),
   idempotencyKey: z.string().min(8).max(200).optional(),
+});
+
+const adBody = z.object({
+  episodeId: z.string().min(1).max(200),
 });
 
 export const playbackRoutes = new Hono();
@@ -42,11 +46,9 @@ playbackRoutes.post('/episodes/:id/unlock', async (c) => {
 });
 
 playbackRoutes.post('/ads/reward-ticket', async (c) => {
-  await requireUser(c.req.header('authorization'), c.req.raw.headers);
-  throw new HttpError(
-    501,
-    'not_configured',
-    'Rewarded ads are not connected. The server will not unlock an episode from the app.',
-    { missing: ['APPLOVIN_EVENT_KEY'] },
-  );
+  const user = await requireUser(c.req.header('authorization'), c.req.raw.headers);
+  const body = await readBody(c, adBody, 'Choose an episode.');
+  const result = await grantAdUnlock(user.id, body.episodeId);
+  const playback = await playbackFor(user.id, body.episodeId);
+  return c.json({ ...result, playback });
 });

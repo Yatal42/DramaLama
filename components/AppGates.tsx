@@ -60,14 +60,9 @@ export function AppGates({ children }: { children: ReactNode }) {
       <Modal visible={wallet.ready && wallet.ageConfirmed && !wallet.welcomed} transparent animationType="fade">
         <View style={styles.scrim}>
           <View style={styles.card}>
-            <Text style={styles.kicker}>Welcome gift</Text>
-            <Text style={styles.cardTitle}>{welcomeCoins} coins are yours</Text>
-            <Text style={styles.cardBody}>
-              The first episodes of every series are free. These coins unlock a few more. Your balance is{' '}
-              {wallet.coins} coins.
-            </Text>
+            <Text style={styles.cardTitle}>היי, ברוך הבא! זכית ב-{welcomeCoins} מטבעות</Text>
             <Pressable onPress={wallet.dismissWelcome} style={styles.primary}>
-              <Text style={styles.primaryText}>Start watching</Text>
+              <Text style={styles.primaryText}>קדימה</Text>
             </Pressable>
           </View>
         </View>

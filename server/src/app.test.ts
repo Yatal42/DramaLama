@@ -392,3 +392,89 @@ test('companion returns catalog ids from a mocked provider', async () => {
     delete process.env.COMPANION_LLM_MODEL;
   }
 });
+
+test('welcome gift, 10-coin episodes, comment coins, and a single-episode ad', async () => {
+  const guestResponse = await app.request(
+    '/auth/guest',
+    json({ deviceId: 'device-economy-001', platform: 'ios' }),
+  );
+  const guest = await guestResponse.json();
+  assert.equal(guestResponse.status, 200);
+  const token = guest.token as string;
+
+  const wallet = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  const walletBody = await wallet.json();
+  assert.equal(walletBody.coins, 50);
+  assert.equal(walletBody.welcomePopupPending, true);
+
+  const again = await app.request('/auth/guest', json({ deviceId: 'device-economy-001', platform: 'ios' }));
+  const same = await again.json();
+  assert.equal(same.user.id, guest.user.id);
+  const walletAgain = await app.request('/me/wallet', { headers: { authorization: `Bearer ${same.token}` } });
+  const walletAgainBody = await walletAgain.json();
+  assert.equal(walletAgainBody.coins, 50);
+  assert.equal(walletAgainBody.welcomePopupPending, true);
+
+  const dismiss = await app.request('/me/welcome/dismiss', json({}, token));
+  assert.equal(dismiss.status, 200);
+  const afterDismiss = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  const afterDismissBody = await afterDismiss.json();
+  assert.equal(afterDismissBody.welcomePopupPending, false);
+  assert.equal(afterDismissBody.coins, 50);
+
+  const locked = await app.request('/episodes/ten-thousand-dollar-bet-2/playback', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  const lockedBody = await locked.json();
+  assert.equal(locked.status, 200);
+  assert.equal(lockedBody.status, 'locked');
+  assert.equal(lockedBody.coinPrice, 10);
+
+  const unlock = await app.request(
+    '/episodes/ten-thousand-dollar-bet-2/unlock',
+    json({ method: 'coins', idempotencyKey: 'economy-unlock-1' }, token),
+  );
+  const unlockBody = await unlock.json();
+  assert.equal(unlock.status, 200);
+  assert.equal(unlockBody.charged, 10);
+  assert.equal(unlockBody.coins, 40);
+
+  const comment = await app.request(
+    '/me/series/stolen-by-the-outlaw-elf/comment-reward',
+    json({}, token),
+  );
+  const commentBody = await comment.json();
+  assert.equal(comment.status, 200);
+  assert.equal(commentBody.earned, 5);
+  assert.equal(commentBody.coins, 45);
+  const repeat = await app.request(
+    '/me/series/stolen-by-the-outlaw-elf/comment-reward',
+    json({}, token),
+  );
+  assert.equal((await repeat.json()).earned, 0);
+  const other = await app.request('/me/series/better-than-him/comment-reward', json({}, token));
+  const otherBody = await other.json();
+  assert.equal(otherBody.earned, 5);
+  assert.equal(otherBody.commentSeriesRewarded, 2);
+
+  const beforeAd = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  const coinsBeforeAd = (await beforeAd.json()).coins as number;
+  const ad = await app.request('/ads/reward-ticket', json({ episodeId: 'ten-thousand-dollar-bet-3' }, token));
+  const adBody = await ad.json();
+  assert.equal(ad.status, 200);
+  assert.equal(adBody.unlocked, true);
+  assert.equal(adBody.episodeId, 'ten-thousand-dollar-bet-3');
+  const playAd = await app.request('/episodes/ten-thousand-dollar-bet-3/playback', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.notEqual((await playAd.json()).status, 'locked');
+  const playNext = await app.request('/episodes/ten-thousand-dollar-bet-4/playback', {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal((await playNext.json()).status, 'locked');
+  const afterAd = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  const afterAdBody = await afterAd.json();
+  assert.equal(afterAdBody.coins, coinsBeforeAd);
+  assert.equal(afterAdBody.unlocked.includes('ten-thousand-dollar-bet-3'), true);
+  assert.equal(afterAdBody.unlocked.includes('ten-thousand-dollar-bet-4'), false);
+});

@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ import { colors, gradients } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
 import type { Episode, Series } from '@/data/catalog';
 import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
+import { episodeCoinPrice, placeholderAdSeconds } from '@/lib/rewards';
 
 type PaywallSheetProps = {
   show: Series;
@@ -16,13 +17,15 @@ type PaywallSheetProps = {
   visible: boolean;
   onClose: () => void;
   onUnlocked: () => void;
+  onAdActive?: (active: boolean) => void;
 };
 
-export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: PaywallSheetProps) {
+export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAdActive }: PaywallSheetProps) {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
   const [error, setError] = useState('');
   const [adSeconds, setAdSeconds] = useState<number | null>(null);
+  const adEpisodeId = useRef(episode.id);
   const [open, setOpen] = useState(visible);
   if (visible !== open) {
     setOpen(visible);
@@ -33,29 +36,45 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
   }
 
   const finishAd = useEffectEvent(() => {
-    void wallet.unlockWithAd(episode.id, `${show.title} · Ep. ${episode.number} · ad`).then((result) => {
+    void wallet.unlockWithAd(adEpisodeId.current, `${show.title} · Ep. ${episode.number} · ad`).then((result) => {
+      setAdSeconds(null);
+      onAdActive?.(false);
       if (result.ok) onUnlocked();
-      else setError(result.message ?? 'The ad was not confirmed.');
+      else setError(result.message ?? 'הפרסומת לא אושרה.');
     });
   });
 
   useEffect(() => {
+    onAdActive?.(adSeconds !== null);
+  }, [adSeconds, onAdActive]);
+
+  useEffect(() => {
     if (adSeconds === null) return;
-    const handle = setTimeout(() => {
-      if (adSeconds <= 1) {
+    if (adSeconds <= 0) {
+      const handle = setTimeout(() => {
         finishAd();
-        setAdSeconds(null);
-      } else {
-        setAdSeconds(adSeconds - 1);
-      }
-    }, 1000);
+      }, 600);
+      return () => clearTimeout(handle);
+    }
+    const handle = setTimeout(() => setAdSeconds(adSeconds - 1), 1000);
     return () => clearTimeout(handle);
   }, [adSeconds]);
 
+  function startAd() {
+    adEpisodeId.current = episode.id;
+    onAdActive?.(true);
+    setError('');
+    setAdSeconds(placeholderAdSeconds);
+  }
+
   async function unlockCoins() {
-    const result = await wallet.unlockWithCoins(episode.id, show.coinPrice, `${show.title} · Ep. ${episode.number}`);
+    if (wallet.coins < episodeCoinPrice) {
+      setError('אין מספיק מטבעות. צפו בפרסומת או הפעילו מנוי.');
+      return;
+    }
+    const result = await wallet.unlockWithCoins(episode.id, episodeCoinPrice, `${show.title} · Ep. ${episode.number}`);
     if (!result.ok) {
-      setError(result.message ?? `You need ${show.coinPrice - wallet.coins} more coins.`);
+      setError(result.message ?? 'אין מספיק מטבעות. צפו בפרסומת או הפעילו מנוי.');
       return;
     }
     onUnlocked();
@@ -82,7 +101,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
             if (!thenUnlock) return;
             const unlocked = await wallet.unlockWithCoins(
               episode.id,
-              show.coinPrice,
+              episodeCoinPrice,
               `${show.title} · Ep. ${episode.number}`,
             );
             if (unlocked.ok) onUnlocked();
@@ -93,7 +112,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
     ]);
   }
 
-  const short = wallet.coins < show.coinPrice;
+  const short = wallet.coins < episodeCoinPrice;
 
   if (!visible) return null;
 
@@ -104,18 +123,19 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
           <View style={styles.handle} />
           {adSeconds !== null ? (
             <View style={styles.ad}>
-              <Text style={styles.adLabel}>Advertisement</Text>
-              <Text style={styles.adTitle}>A short sponsored break</Text>
-              <Text style={styles.adBody}>Keep watching to unlock this episode. {Math.max(adSeconds, 1)}s left.</Text>
+              <Text style={styles.adLabel}>פרסומת</Text>
+              <Text style={styles.adCount}>{adSeconds}</Text>
+              <Text style={styles.adTitle}>הפרק ייפתח כשהספירה מגיעה ל-0</Text>
+              <Text style={styles.adBody}>אי אפשר לדלג. הפרסומת פותחת רק את הפרק הזה.</Text>
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false}>
               <View style={styles.titleRow}>
                 <Icon name="lock" size={18} color={colors.gold} />
-                <Text style={styles.title}>Episode {episode.number} is locked</Text>
+                <Text style={styles.title}>פרק {episode.number} נעול</Text>
               </View>
               <Text style={styles.subtitle}>
-                {show.freeEpisodeCount} episodes are free. This one is {show.coinPrice} coins. You have {wallet.coins}.
+                {episodeCoinPrice} מטבעות לפרק. יש לך {wallet.coins}. אחרי שהמטבעות נגמרים, פרסומת או מנוי.
               </Text>
               {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -135,7 +155,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
                   />
                 )}
                 <Text style={[styles.primaryText, short && styles.primaryTextMuted]}>
-                  {short ? `Need ${show.coinPrice} coins to watch` : `Pay ${show.coinPrice} coins to watch`}
+                  {short ? `צריך ${episodeCoinPrice} מטבעות` : `שלמו ${episodeCoinPrice} מטבעות`}
                 </Text>
               </Pressable>
 
@@ -154,7 +174,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
               ) : null}
 
               <View style={styles.block}>
-                <Text style={styles.blockTitle}>VIP unlocks every episode</Text>
+                <Text style={styles.blockTitle}>מנוי פותח את כל הפרקים</Text>
                 {vipPlans.map((plan) => (
                   <Pressable key={plan.id} onPress={() => buy(plan, false)} style={styles.row}>
                     <View>
@@ -166,8 +186,8 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked }: Pa
                 ))}
               </View>
 
-              <Pressable onPress={() => setAdSeconds(3)} style={styles.secondary}>
-                <Text style={styles.secondaryText}>Watch an ad</Text>
+              <Pressable onPress={startAd} style={styles.secondary}>
+                <Text style={styles.secondaryText}>צפו בפרסומת · {placeholderAdSeconds} שניות</Text>
               </Pressable>
 
               <Pressable
@@ -343,10 +363,17 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     textTransform: 'uppercase',
   },
+  adCount: {
+    color: colors.text,
+    fontSize: 64,
+    fontWeight: '900',
+    letterSpacing: -1,
+  },
   adTitle: {
     color: colors.text,
     fontSize: 20,
     fontWeight: '900',
+    textAlign: 'center',
   },
   adBody: {
     color: colors.muted,

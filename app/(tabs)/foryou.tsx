@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,17 +14,36 @@ import { openEpisode } from '@/lib/nav';
 import { nextPlayableEpisode } from '@/lib/nextPreload';
 import { preloadUnlockedEpisode } from '@/lib/preloadPlayback';
 
+const forYouLead = ['ten-thousand-dollar-bet', 'stolen-by-the-outlaw-elf'];
+
+function orderForYou(list: Series[]) {
+  const rank = (id: string) => {
+    const place = forYouLead.indexOf(id);
+    return place === -1 ? forYouLead.length : place;
+  };
+  return [...list].sort((a, b) => rank(a.id) - rank(b.id));
+}
+
 export default function ForYouScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
   const { hideMature, trending } = useCatalog();
-  const feed = hideMature(trending, wallet.matureFilter);
+  const feed = useMemo(
+    () => orderForYou(hideMature(trending, wallet.matureFilter)),
+    [hideMature, trending, wallet.matureFilter],
+  );
   const [height, setHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const [focused, setFocused] = useState(true);
   const [muted, setMuted] = useState(false);
+  const [chromeOn, setChromeOn] = useState(true);
   const [sheetShow, setSheetShow] = useState<Series | null>(null);
   const safeIndex = Math.min(index, Math.max(feed.length - 1, 0));
+  const [chromeIndex, setChromeIndex] = useState(safeIndex);
+  if (chromeIndex !== safeIndex) {
+    setChromeIndex(safeIndex);
+    setChromeOn(true);
+  }
   const upcoming = nextPlayableEpisode(feed, safeIndex, (show) => {
     const episode = show.episodes[0];
     return Boolean(episode && wallet.canWatch(show, episode));
@@ -70,6 +89,7 @@ export default function ForYouScreen() {
               muted={muted}
               captions={wallet.captions}
               loop
+              onChromeVisible={itemIndex === safeIndex ? setChromeOn : undefined}
               onEpisodes={() => setSheetShow(item)}
               info={<FeedInfo show={item} />}
             />
@@ -77,7 +97,9 @@ export default function ForYouScreen() {
         />
       ) : null}
 
-      <View style={[styles.top, { paddingTop: insets.top + 8 }]}>
+      <View
+        pointerEvents={chromeOn ? 'auto' : 'none'}
+        style={[styles.top, { paddingTop: insets.top + 8, opacity: chromeOn ? 1 : 0 }]}>
         <Pressable onPress={() => setMuted((value) => !value)} style={styles.topButton}>
           <Icon name={muted ? 'mute' : 'volume'} size={18} color={colors.text} />
         </Pressable>

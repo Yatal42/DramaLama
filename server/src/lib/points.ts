@@ -53,32 +53,6 @@ async function walletCoins(userId: string) {
   return (wallet?.paidCoins ?? 0) + (wallet?.bonusCoins ?? 0);
 }
 
-async function grantBonusCoins(
-  tx: Tx,
-  wallet: { paidCoins: number; bonusCoins: number },
-  input: { userId: string; amount: number; reason: string; idempotencyKey: string; refType: string; refId: string },
-) {
-  const balance = wallet.paidCoins + wallet.bonusCoins;
-  const [existing] = await tx
-    .select({ id: ledgerEntries.id })
-    .from(ledgerEntries)
-    .where(eq(ledgerEntries.idempotencyKey, input.idempotencyKey));
-  if (existing || input.amount === 0) return { earned: 0, coins: balance };
-  await tx.insert(ledgerEntries).values({
-    id: newId(),
-    userId: input.userId,
-    currency: 'coins_bonus',
-    amount: input.amount,
-    reason: input.reason,
-    refType: input.refType,
-    refId: input.refId,
-    idempotencyKey: input.idempotencyKey,
-  });
-  const bonusCoins = wallet.bonusCoins + input.amount;
-  await tx.update(wallets).set({ bonusCoins }).where(eq(wallets.userId, input.userId));
-  return { earned: input.amount, coins: wallet.paidCoins + bonusCoins };
-}
-
 function ownedFrom(rows: Array<{ skinId: string; slot: string; equipped: boolean }>): OwnedSkin[] {
   return rows.map((row) => ({ id: row.skinId, slot: row.slot, equipped: row.equipped }));
 }
@@ -169,15 +143,13 @@ export async function checkIn(userId: string, localDate: string) {
         refType: 'checkin',
         refId: localDate,
       });
-      const coins = await grantBonusCoins(tx, wallet, {
-        userId,
-        amount: granted.earned,
-        reason: 'checkin',
-        idempotencyKey: `checkin:${userId}:${localDate}:coins`,
-        refType: 'checkin',
-        refId: localDate,
-      });
-      return { earned: granted.earned, points: granted.points, coins: coins.coins, streak, date: localDate };
+      return {
+        earned: granted.earned,
+        points: granted.points,
+        coins: wallet.paidCoins + wallet.bonusCoins,
+        streak,
+        date: localDate,
+      };
     });
   } catch (error) {
     if (!isUnique(error)) throw error;
@@ -211,15 +183,7 @@ export async function claimMission(userId: string, missionId: string, localDate:
         refType: 'mission',
         refId: missionId,
       });
-      const coins = await grantBonusCoins(tx, wallet, {
-        userId,
-        amount: granted.earned,
-        reason: 'mission',
-        idempotencyKey: `mission:${userId}:${missionId}:${localDate}:coins`,
-        refType: 'mission',
-        refId: missionId,
-      });
-      return { ...granted, coins: coins.coins, date: localDate };
+      return { ...granted, coins: wallet.paidCoins + wallet.bonusCoins, date: localDate };
     });
   } catch (error) {
     if (!isUnique(error)) throw error;
@@ -243,15 +207,7 @@ export async function rewardEpisode(userId: string, episodeId: string) {
         refType: 'episode',
         refId: episodeId,
       });
-      const coins = await grantBonusCoins(tx, wallet, {
-        userId,
-        amount: granted.earned,
-        reason: 'episode_finish',
-        idempotencyKey: `finish:${userId}:${episodeId}:coins`,
-        refType: 'episode',
-        refId: episodeId,
-      });
-      return { ...granted, coins: coins.coins };
+      return { ...granted, coins: wallet.paidCoins + wallet.bonusCoins };
     });
   } catch (error) {
     if (!isUnique(error)) throw error;

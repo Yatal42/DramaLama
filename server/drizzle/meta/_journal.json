@@ -15,6 +15,13 @@
       "when": 1764410400000,
       "tag": "0001_skin_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1764500000000,
+      "tag": "0002_coin_economy",
+      "breakpoints": true
     }
   ]
 }

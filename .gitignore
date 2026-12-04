@@ -47,3 +47,4 @@ server/.data
 /face-*.png
 .vercel
 site/preview
+.env*

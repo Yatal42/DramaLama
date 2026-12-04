@@ -136,7 +136,7 @@ export const series = pgTable('series', {
   rating: real('rating').notNull().default(0),
   contentRating: text('content_rating').notNull().default('all'),
   freeEpisodeCount: integer('free_episode_count').notNull().default(5),
-  coinPrice: integer('coin_price').notNull().default(20),
+  coinPrice: integer('coin_price').notNull().default(10),
   viewCount: integer('view_count').notNull().default(0),
   likeCount: integer('like_count').notNull().default(0),
   accent: text('accent').notNull().default('#444444'),
@@ -294,6 +294,7 @@ export const wallets = pgTable('wallets', {
   paidCoins: integer('paid_coins').notNull().default(0),
   bonusCoins: integer('bonus_coins').notNull().default(0),
   points: integer('points').notNull().default(0),
+  welcomePopupPending: boolean('welcome_popup_pending').notNull().default(false),
 });
 
 export const checkins = pgTable(

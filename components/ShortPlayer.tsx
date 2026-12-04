@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ActionRail } from '@/components/ActionRail';
 import { useVideoPlayer, VideoView } from '@/components/episodePlayer';
@@ -32,7 +32,10 @@ type ShortPageProps = {
   info: ReactNode;
   onEpisodes: () => void;
   onEnded?: () => void;
+  onChromeVisible?: (visible: boolean) => void;
 };
+
+const chromeIdleMs = 10_000;
 
 function usePlaybackSource(episodeId: string, fallback: string, enabled: boolean) {
   const [fetched, setFetched] = useState<{ id: string; url: string | null } | null>(null);
@@ -82,6 +85,7 @@ function ShortPlayer({
   info,
   onEpisodes,
   onEnded,
+  onChromeVisible,
   still,
 }: ShortPageProps & { source: string; still: string | null }) {
   const { markProgress } = usePlayback();
@@ -102,8 +106,19 @@ function ShortPlayer({
   const [trackWidth, setTrackWidth] = useState(1);
   const [wasActive, setWasActive] = useState(active);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const [chromeEpoch, setChromeEpoch] = useState(0);
+  const [chromeOpacity] = useState(() => new Animated.Value(1));
+  const chromeSession = `${episode.id}:${active}:${playing}:${commentsOpen}`;
+  const [trackedSession, setTrackedSession] = useState(chromeSession);
+  if (trackedSession !== chromeSession) {
+    setTrackedSession(chromeSession);
+    setChromeHidden(false);
+  }
+  const chrome = !chromeHidden;
   const startedRef = useRef(false);
   const handleEnded = useEffectEvent(() => onEnded?.());
+  const reportChrome = useEffectEvent((visible: boolean) => onChromeVisible?.(visible));
 
   if (active !== wasActive) {
     setWasActive(active);
@@ -156,6 +171,25 @@ function ShortPlayer({
   }, [active, player, startAt]);
 
   useEffect(() => {
+    Animated.timing(chromeOpacity, {
+      toValue: chrome ? 1 : 0,
+      duration: 280,
+      useNativeDriver: true,
+    }).start();
+  }, [chrome, chromeOpacity]);
+
+  useEffect(() => {
+    if (!active) return;
+    reportChrome(chrome);
+  }, [active, chrome]);
+
+  useEffect(() => {
+    if (!active || !playing || commentsOpen || chromeHidden) return;
+    const handle = setTimeout(() => setChromeHidden(true), chromeIdleMs);
+    return () => clearTimeout(handle);
+  }, [active, playing, commentsOpen, chromeHidden, chromeEpoch, episode.id]);
+
+  useEffect(() => {
     if (!trackProgress || !active || !playing) return;
     const handle = setInterval(() => {
       markProgress(show.id, episode.id, player.currentTime);
@@ -173,6 +207,11 @@ function ShortPlayer({
       <Pressable
         style={styles.fill}
         onPress={() => {
+          if (!chrome) {
+            setChromeHidden(false);
+            setChromeEpoch((value) => value + 1);
+            return;
+          }
           if (playing) {
             setUserPaused(true);
             player.pause();
@@ -194,8 +233,12 @@ function ShortPlayer({
 
       {still && !pictureIn ? <OpeningStill uri={still} /> : null}
 
-      <LinearGradient pointerEvents="none" colors={gradients.topFade} style={styles.topFade} />
-      <LinearGradient pointerEvents="none" colors={gradients.bottomFade} style={styles.bottomFade} />
+      <Animated.View pointerEvents="none" style={[styles.topFade, { opacity: chromeOpacity }]}>
+        <LinearGradient colors={gradients.topFade} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[styles.bottomFade, { opacity: chromeOpacity }]}>
+        <LinearGradient colors={gradients.bottomFade} style={StyleSheet.absoluteFill} />
+      </Animated.View>
 
       {userPaused && !playing ? (
         <View pointerEvents="none" style={styles.center}>
@@ -220,7 +263,12 @@ function ShortPlayer({
         </View>
       ) : null}
 
-      <View pointerEvents="box-none" style={[styles.overlay, { paddingBottom: bottomInset + 14 }]}>
+      <Animated.View
+        pointerEvents={chrome ? 'box-none' : 'none'}
+        onTouchStart={() => {
+          if (chrome) setChromeEpoch((value) => value + 1);
+        }}
+        style={[styles.overlay, { paddingBottom: bottomInset + 14, opacity: chromeOpacity }]}>
         <View pointerEvents="box-none" style={styles.overlayRow}>
           <View pointerEvents="box-none" style={styles.info}>
             {info}
@@ -253,9 +301,9 @@ function ShortPlayer({
             <View style={[styles.trackFill, { width: `${ratio * 100}%` }]} />
           </View>
         </Pressable>
-      </View>
+      </Animated.View>
 
-      <CommentSheet episode={episode} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
+      <CommentSheet episode={episode} seriesId={show.id} visible={commentsOpen} onClose={() => setCommentsOpen(false)} />
     </View>
   );
 }

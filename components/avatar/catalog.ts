@@ -1,13 +1,8 @@
 import * as THREE from 'three';
 
-import {
-  attachQuaterniusHair,
-  clearQuaterniusHair,
-  ensureQuaterniusHair,
-  isQuaterniusHair,
-} from '@/components/avatar/loadHair';
+import { clearQuaterniusHair } from '@/components/avatar/loadHair';
 import { hairFit } from '@/components/avatar/applyLook';
-import type { AvatarLook, HairStyle } from '@/lib/avatar';
+import type { AvatarLook } from '@/lib/avatar';
 
 function mat(color: string, extra?: THREE.MeshStandardMaterialParameters) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.02, ...extra });
@@ -90,8 +85,6 @@ function clearStrayOverlays(root: THREE.Object3D) {
   });
 }
 
-const builtInHairStyles: HairStyle[] = ['short', 'undercut'];
-
 function clearFaceGlasses(root: THREE.Object3D) {
   const existing = root.getObjectByName('FaceGlasses');
   if (!existing) return;
@@ -108,18 +101,21 @@ function clearFaceGlasses(root: THREE.Object3D) {
 
 function attachFaceGlasses(root: THREE.Object3D, look: AvatarLook) {
   clearFaceGlasses(root);
-  root.traverse((node) => {
-    if (node.name === 'Wolf3D_Glasses') node.visible = false;
-  });
-  if (look.accessory !== 'glasses' && look.accessory !== 'sunglasses') return;
+  const want = look.accessory === 'glasses' || look.accessory === 'sunglasses';
+  const stock = root.getObjectByName('Wolf3D_Glasses');
+  if (stock) {
+    stock.visible = want;
+    return;
+  }
+  if (!want) return;
   const head = root.getObjectByName('Head');
   if (!head) return;
 
   const left = head.getObjectByName('LeftEye')?.position ?? new THREE.Vector3(0.034, 0.09, 0.1);
   const right = head.getObjectByName('RightEye')?.position ?? new THREE.Vector3(-0.034, 0.09, 0.1);
   const span = Math.max(left.distanceTo(right), 0.05);
-  const radius = span * 0.38;
-  const forward = 0.038;
+  const radius = span * 0.34;
+  const forward = 0.046;
   const sunglasses = look.accessory === 'sunglasses';
   const frameMat = new THREE.MeshStandardMaterial({
     color: '#12141A',
@@ -131,41 +127,38 @@ function attachFaceGlasses(root: THREE.Object3D, look: AvatarLook) {
     roughness: sunglasses ? 0.08 : 0.05,
     metalness: sunglasses ? 0.55 : 0.04,
     transparent: !sunglasses,
-    opacity: sunglasses ? 1 : 0.3,
+    opacity: sunglasses ? 1 : 0.55,
     depthWrite: sunglasses,
     side: THREE.DoubleSide,
   });
   frameMat.name = 'FaceGlassFrame';
   lensMat.name = 'FaceGlassLens';
 
-  const face = root.getObjectByName('FacePreset');
-  const fit = face ? 1 / Math.max(face.scale.x, 0.5) : 1;
   const group = new THREE.Group();
   group.name = 'FaceGlasses';
-  const eyes = face
-    ? [new THREE.Vector3(-span * fit * 0.5, 0, forward * fit), new THREE.Vector3(span * fit * 0.5, 0, forward * fit)]
-    : [left, right].map((eye) => new THREE.Vector3(eye.x, eye.y, eye.z + forward));
-  const lensRadius = radius * fit;
+  const eyes = [left, right].map((eye) => new THREE.Vector3(eye.x, eye.y, eye.z + forward));
   for (const eye of eyes) {
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(lensRadius * 0.92, 24), lensMat);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.92, 24), lensMat);
     lens.name = 'FaceGlassLens';
     lens.position.copy(eye);
     lens.renderOrder = 2;
     group.add(lens);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(lensRadius, lensRadius * 0.11, 8, 24), frameMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.15, 8, 24), frameMat);
     ring.name = 'FaceGlassFrame';
     ring.position.copy(lens.position);
     ring.renderOrder = 3;
+    ring.frustumCulled = false;
+    lens.frustumCulled = false;
     group.add(ring);
   }
   const bridge = new THREE.Mesh(
-    new THREE.BoxGeometry(Math.max(span * fit - lensRadius * 1.7, lensRadius * 0.35), lensRadius * 0.16, lensRadius * 0.1),
+    new THREE.BoxGeometry(Math.max(span - radius * 1.7, radius * 0.35), radius * 0.16, radius * 0.1),
     frameMat,
   );
   bridge.name = 'FaceGlassFrame';
   bridge.position.set((eyes[0].x + eyes[1].x) / 2, (eyes[0].y + eyes[1].y) / 2, (eyes[0].z + eyes[1].z) / 2);
   group.add(bridge);
-  (face ?? head).add(group);
+  head.add(group);
 }
 
 function scaleAroundCenter(node: THREE.Object3D, x: number, y: number, z: number) {
@@ -181,13 +174,12 @@ function scaleAroundCenter(node: THREE.Object3D, x: number, y: number, z: number
   node.position.set(center.x * (1 - x), center.y * (1 - y), center.z * (1 - z));
 }
 
-export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, onHairReady?: () => void) {
+export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, _onHairReady?: () => void) {
   clearStrayOverlays(root);
   root.userData.nudeSkinMat = null;
   root.userData.useRealNudeBody = false;
 
-  const useBuiltInHair = builtInHairStyles.includes(look.hair);
-  const quaterniusStyle = isQuaterniusHair(look.hair) ? look.hair : null;
+  const useBuiltInHair = look.hair === 'short';
 
   root.traverse((node) => {
     const name = node.name;
@@ -208,39 +200,9 @@ export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, onHairRe
     ) {
       node.visible = true;
     }
-    if (name === 'Wolf3D_Glasses') node.visible = false;
   });
   attachFaceGlasses(root, look);
-
-  if (!quaterniusStyle) {
-    root.userData.pendingHair = null;
-    return;
-  }
-
-  root.userData.pendingHair = quaterniusStyle;
-  try {
-    if (attachQuaterniusHair(root, quaterniusStyle)) {
-      root.userData.pendingHair = null;
-      return;
-    }
-  } catch {
-    clearQuaterniusHair(root);
-  }
-
-  void ensureQuaterniusHair(quaterniusStyle)
-    .then(() => {
-      if (root.userData.pendingHair !== quaterniusStyle) return;
-      try {
-        attachQuaterniusHair(root, quaterniusStyle);
-      } catch {
-        clearQuaterniusHair(root);
-      }
-      root.userData.pendingHair = null;
-      onHairReady?.();
-    })
-    .catch(() => {
-      if (root.userData.pendingHair === quaterniusStyle) root.userData.pendingHair = null;
-    });
+  root.userData.pendingHair = null;
 }
 
 function addFace(layer: THREE.Group, look: AvatarLook, head: THREE.Vector3, headSize: number) {
@@ -313,14 +275,14 @@ function addHair(
   head: THREE.Vector3,
   headSize: number,
 ) {
-  if (look.hair !== 'short' && look.hair !== 'undercut') return;
+  if (look.hair !== 'short') return;
   const faceW = 0.86 + look.faceWidth * 0.22;
   const cap = mesh(
     new THREE.SphereGeometry(headSize * 1.03, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56),
     hair,
     'HairCap',
   );
-  cap.scale.set(faceW, look.hair === 'undercut' ? 1.08 : 1, 1);
+  cap.scale.set(faceW, 1, 1);
   cap.position.set(head.x, head.y + headSize * 0.08, head.z);
   layer.add(cap);
 }

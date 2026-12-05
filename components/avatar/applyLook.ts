@@ -579,10 +579,10 @@ export function applyMaterials(root: THREE.Object3D, look: AvatarLook) {
     }
 
     if (name === 'Wolf3D_Hair' || (name.startsWith('Wolf3D_') && name.includes('Hair'))) {
-      mesh.visible = look.hair === 'short' || look.hair === 'undercut';
+      mesh.visible = look.hair === 'short';
     }
     if (mesh.userData.quaterniusHair || name === 'QuaterniusHair') {
-      mesh.visible = true;
+      mesh.visible = false;
     }
     if (name.startsWith('Wolf3D_Outfit') || name === 'Wolf3D_Body') mesh.visible = true;
     if (name.startsWith('Nude')) mesh.visible = false;

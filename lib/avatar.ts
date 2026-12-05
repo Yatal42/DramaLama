@@ -157,9 +157,7 @@ export const usableHairStyles = [
   'wavy',
   'undercut',
 ] as const satisfies readonly HairStyle[];
-export const visibleHairStyles: readonly HairStyle[] = usableHairStyles;
-
-const unsupportedHairToShort: HairStyle[] = [];
+export const visibleHairStyles: readonly HairStyle[] = ['short', 'none'];
 
 export const outfitLabels: Record<Outfit, string> = {
   tee: 'Tee',
@@ -337,7 +335,7 @@ function jitter(center: number, spread = 0.035) {
   return Math.round((min + Math.random() * (max - min)) * 100) / 100;
 }
 
-const humanHairPicks = usableHairStyles;
+const humanHairPicks = ['short', 'none'] as const satisfies readonly HairStyle[];
 const humanAccessoryPicks = ['none', 'glasses', 'sunglasses'] as const;
 
 const bodyBuilds: Record<
@@ -555,10 +553,10 @@ function skinOf(raw: Partial<AvatarLook> & { fur?: string }) {
 }
 
 function hairOf(value: unknown): HairStyle {
-  if (typeof value === 'string' && legacyHair[value]) return legacyHair[value];
-  const next = oneOf(value, hairStyles, defaultLook.hair);
-  if (unsupportedHairToShort.includes(next)) return 'short';
-  return next;
+  const mapped = typeof value === 'string' && legacyHair[value] ? legacyHair[value] : value;
+  const next = oneOf(mapped, hairStyles, defaultLook.hair);
+  if (next === 'short' || next === 'none') return next;
+  return 'short';
 }
 
 function outfitOf(value: unknown): Outfit {

@@ -15,7 +15,7 @@ import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { accessoryLabels, hairLabels } from '@/lib/avatar';
 import { buildMissions } from '@/lib/missions';
-import { checkInPoints } from '@/lib/rewards';
+import { checkInCoins } from '@/lib/rewards';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -157,7 +157,7 @@ function EarnCoins() {
           />
         )}
         <Text style={[styles.checkInText, wallet.checkedInToday && styles.checkInTextDone]}>
-          {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInPoints} points`}
+          {wallet.checkedInToday ? 'Checked in today' : `Check in · +${checkInCoins} coins`}
         </Text>
       </Pressable>
       {missions.map((mission) => {
@@ -170,7 +170,7 @@ function EarnCoins() {
                 {mission.progress}/{mission.goal}
               </Text>
             </View>
-            <Text style={styles.missionReward}>+{mission.reward} pts</Text>
+            <Text style={styles.missionReward}>+{mission.reward} coins</Text>
             {mission.claimed ? (
               <Text style={styles.missionQuiet}>Claimed</Text>
             ) : ready ? (

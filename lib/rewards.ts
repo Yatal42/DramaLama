@@ -4,12 +4,15 @@ export const seriesCommentCoins = 5;
 export const seriesCommentSeriesCap = 10;
 export const seriesCommentCoinCap = seriesCommentCoins * seriesCommentSeriesCap;
 export const placeholderAdSeconds = 25;
-export const checkInPoints = 10;
-export const streakBonusPoints = 50;
-export const episodeFinishPoints = 8;
+export const checkInCoins = 10;
+export const streakBonusCoins = 50;
+export const episodeFinishCoins = 8;
+export const rewardedAdCoins = 10;
+export const rewardedAdDailyCap = 5;
+export const bonusExpiryDays = 30;
 
 export function checkInPayout(streakDay: number) {
-  return checkInPoints + (streakDay > 0 && streakDay % 7 === 0 ? streakBonusPoints : 0);
+  return checkInCoins + (streakDay > 0 && streakDay % 7 === 0 ? streakBonusCoins : 0);
 }
 
 export const missionRewards = {
@@ -17,3 +20,8 @@ export const missionRewards = {
   comment: 15,
   series: 20,
 } as const;
+
+export function missionReward(id: string) {
+  if (id === 'checkin' || id === 'comment' || id === 'series') return missionRewards[id];
+  return undefined;
+}

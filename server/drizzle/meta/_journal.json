@@ -22,6 +22,13 @@
       "when": 1764500000000,
       "tag": "0002_coin_economy",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1764870000000,
+      "tag": "0003_bonus_coins",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,33 @@
+Face presets (CC0 1.0 Universal)
+
+The head, eyes, lashes, teeth, lips, and brow meshes in presets.glb are baked
+from the MakeHuman hm08 base mesh and morph targets. MakeHuman released those
+assets as CC0 in September 2020.
+
+Source:
+  https://github.com/makehumancommunity/makehuman
+  makehuman/data/3dobjs/base.obj
+  makehuman/data/targets/head/
+  makehuman/data/targets/chin/
+  makehuman/data/targets/cheek/
+  makehuman/data/targets/nose/
+  makehuman/data/targets/eyebrows/
+  makehuman/data/targets/eyes/
+  makehuman/data/targets/mouth/
+
+Copyright holders named on the asset headers: Data Collection AB, Joel Palmius,
+Jonas Hauquier, and earlier work by Manuel Bastioni (2014). No attribution is
+required. The bake script is scripts/bake-face-presets.py.
+
+Shape presets are full-strength sums of those published targets, not a scaled
+copy of the Ready Player Me head:
+  Oval   head-oval
+  Round  head-round, head-fat-incr, cheek volume, head-scale-horiz-incr, head-scale-vert-decr
+  Square head-square, head-rectangular, chin width/bones, cheek-bones-decr, head-scale-horiz-incr
+  Heart  head-invertedtriangular, chin-width-decr, chin-triangle, head-scale-horiz-incr, head-scale-vert-incr
+  Long   head-scale-vert-incr, head-scale-horiz-decr, chin-height-incr
+  Wide   head-scale-horiz-incr, head-scale-vert-decr, head-fat-incr
+
+Nose, brow, and eye choices use the matching nose, eyebrow, and eye targets
+from the same pack. The Wolf3D body GLBs are unchanged and are not part of
+this CC0 set.

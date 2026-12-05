@@ -294,6 +294,7 @@ export const wallets = pgTable('wallets', {
   paidCoins: integer('paid_coins').notNull().default(0),
   bonusCoins: integer('bonus_coins').notNull().default(0),
   points: integer('points').notNull().default(0),
+  bonusExpiresAt: timestamp('bonus_expires_at', time),
   welcomePopupPending: boolean('welcome_popup_pending').notNull().default(false),
 });
 

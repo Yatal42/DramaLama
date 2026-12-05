@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -8,8 +8,8 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
+  type ScrollViewInstance,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,13 +27,17 @@ import { formatCount } from '@/lib/time';
 
 export default function SeriesScreen() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getGenreCategory, getSeries, seriesList } = useCatalog();
   const show = getSeries(id ?? '');
   const { getProgress, isSaved, toggleSaved } = usePlayback();
   const community = useCommunity();
   const [expanded, setExpanded] = useState(false);
+  const scroller = useRef<ScrollViewInstance>(null);
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ y: 0, animated: false });
+  }, [id]);
 
   if (!show) {
     return (
@@ -55,11 +59,13 @@ export default function SeriesScreen() {
     ...seriesList.filter((item) => item.id !== show.id && item.genre === show.genre),
     ...seriesList.filter((item) => item.id !== show.id && item.genre !== show.genre),
   ].slice(0, 6);
-  const backdropHeight = width * 0.95;
+  const backdropHeight = insets.top + 252;
 
   return (
     <View style={styles.screen}>
       <ScrollView
+        ref={scroller}
+        contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         showsVerticalScrollIndicator={false}>
         <View style={{ height: backdropHeight }}>

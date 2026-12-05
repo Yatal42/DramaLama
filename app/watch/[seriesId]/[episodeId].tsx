@@ -229,7 +229,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
             <Text style={styles.lockBody}>{episodeCoinPrice} מטבעות · יש לך {wallet.coins}</Text>
             <Pressable onPress={() => setPaywallFor(current.id)} style={styles.finaleButton}>
               <Text style={styles.finaleButtonText}>
-                {wallet.coins >= episodeCoinPrice ? `שלמו ${episodeCoinPrice} מטבעות` : 'צפו בפרסומת או הפעילו מנוי'}
+                {wallet.coins >= episodeCoinPrice ? `שלמו ${episodeCoinPrice} מטבעות` : 'השיגו מטבעות או הפעילו מנוי'}
               </Text>
             </Pressable>
           </View>

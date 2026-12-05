@@ -411,6 +411,7 @@ test('welcome gift, 10-coin episodes, comment coins, and a single-episode ad', a
   assert.equal(locked.status, 200);
   assert.equal(lockedBody.status, 'locked');
   assert.equal(lockedBody.coinPrice, 10);
+  assert.deepEqual(lockedBody.methods, ['coins', 'vip']);
 
   const unlock = await app.request(
     '/episodes/ten-thousand-dollar-bet-2/unlock',

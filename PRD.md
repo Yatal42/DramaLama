@@ -642,7 +642,7 @@ The targets are initial guesses, to be revisited after the first 4 weeks of data
 
 ## 10. Analytics events
 
-**MVP:** `app_open`, `feed_view`, `series_view`, `episode_start`, `episode_complete`, `episode_drop` (with second), `paywall_view`, `unlock_coins`, `unlock_ad`, `purchase_start`, `purchase_success`, `subscription_start`, `subscription_renew`, `subscription_cancel`, `search`, `push_open`, `save`, `like`, `share`, `install_attributed` (with campaign and target episode), `store_view`.
+**MVP:** `app_open`, `feed_view`, `series_view`, `episode_start`, `episode_complete`, `episode_drop` (with second), `paywall_view`, `unlock_coins`, `ad_reward`, `purchase_start`, `purchase_success`, `subscription_start`, `subscription_renew`, `subscription_cancel`, `search`, `push_open`, `save`, `like`, `share`, `install_attributed` (with campaign and target episode), `store_view`.
 
 `episode_drop` is the drop-off data the production loop uses to decide which series continue (section 2).
 

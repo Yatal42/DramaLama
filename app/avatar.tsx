@@ -44,7 +44,7 @@ import {
   visibleHairStyles,
 } from '@/lib/avatar';
 
-const tabs: LookPart[] = ['body', 'face', 'skin', 'hair', 'outfit'];
+const tabs: LookPart[] = ['body', 'face', 'hair', 'outfit'];
 const humanAccessories: Accessory[] = ['none', 'glasses', 'sunglasses'];
 
 const tabMeta: Record<LookPart, { label: string; icon: IconName }> = {
@@ -148,7 +148,7 @@ export default function AvatarScreen() {
   }
 
   function onRegion(region: AvatarFocus) {
-    const onFace = tab === 'face' || tab === 'eyes' || tab === 'skin' || tab === 'hair' || tab === 'extra';
+    const onFace = tab === 'face' || tab === 'eyes' || tab === 'hair' || tab === 'extra';
     if (region === 'face' && !onFace) openTab('face');
     else if (region === 'body' && onFace) openTab('body');
     else setOpen(true);
@@ -285,12 +285,15 @@ export default function AvatarScreen() {
             style={styles.panel}
             contentContainerStyle={styles.panelContent}
             nestedScrollEnabled
-            scrollEnabled={tab === 'face'}
+            scrollEnabled={tab === 'face' || tab === 'body'}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled">
             {tab === 'body' ? (
               <View style={styles.stack}>
                 <ChoiceRow kind="gender" look={look} onPick={pickGender} />
+                <Section title="Skin">
+                  <Swatches colors={skinColors} value={look.skin} onChange={(color) => paint('skin', color, 'Skin')} />
+                </Section>
                 <View style={styles.sliderList}>
                   {bodySliders.map((item) => (
                     <Meter
@@ -336,9 +339,6 @@ export default function AvatarScreen() {
                   <Swatches colors={lipColors} value={look.lip} onChange={(color) => paint('lip', color, 'Lips')} />
                 </Section>
               </View>
-            ) : null}
-            {tab === 'skin' ? (
-              <Swatches colors={skinColors} value={look.skin} onChange={(color) => paint('skin', color, 'Skin')} />
             ) : null}
             {tab === 'hair' ? (
               <View style={styles.stack}>

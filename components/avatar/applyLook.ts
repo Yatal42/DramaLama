@@ -1036,6 +1036,8 @@ export function applyMaterials(root: THREE.Object3D, look: AvatarLook) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const firstName = asStd(materials[0] as THREE.Material)?.name || '';
 
+    if (name.startsWith('FaceGlass')) return;
+
     if (name === 'Wolf3D_Glasses' || name.includes('Glasses')) {
       const showGlasses = look.accessory === 'glasses' || look.accessory === 'sunglasses';
       mesh.visible = showGlasses;
@@ -1061,10 +1063,10 @@ export function applyMaterials(root: THREE.Object3D, look: AvatarLook) {
     }
 
     if (name === 'Wolf3D_Hair' || (name.startsWith('Wolf3D_') && name.includes('Hair'))) {
-      mesh.visible = look.hair === 'short' || look.hair === 'undercut';
+      mesh.visible = look.hair === 'short';
     }
     if (mesh.userData.quaterniusHair || name === 'QuaterniusHair') {
-      mesh.visible = true;
+      mesh.visible = false;
     }
     if (name.startsWith('Wolf3D_Outfit') || name === 'Wolf3D_Body') mesh.visible = true;
     if (name.startsWith('Nude')) mesh.visible = false;

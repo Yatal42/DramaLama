@@ -2,7 +2,7 @@ import { Asset } from 'expo-asset';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-import type { AvatarLook, HairStyle } from '@/lib/avatar';
+import type { HairStyle } from '@/lib/avatar';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const bobModule = require('../../assets/avatar/hair/bob.glb');
@@ -29,16 +29,27 @@ const hairModules: Record<QuaterniusHairStyle, number> = {
   wavy: wavyModule,
 };
 
-const REF_HEAD = { x: 0.32125, y: 0.34092, z: 0.2426 };
-
-const styleFit: Record<QuaterniusHairStyle, { scale: number; offset: [number, number, number] }> = {
-  bob: { scale: 1.35, offset: [0, 0.04, 0.02] },
-  long: { scale: 1.28, offset: [0, 0.03, 0.025] },
-  bun: { scale: 1.22, offset: [0, 0.045, 0.015] },
-  ponytail: { scale: 1.32, offset: [0, 0.01, 0.03] },
-  curly: { scale: 1.4, offset: [0, 0.0, 0.02] },
-  wavy: { scale: 1.2, offset: [0, 0.03, 0.02] },
+const meshCenter: Record<QuaterniusHairStyle, [number, number, number]> = {
+  bob: [-0.0036, 0.0354, -0.0029],
+  long: [-0.0031, 0.0083, -0.0225],
+  bun: [-0.0005, 0.0519, -0.0234],
+  ponytail: [-0.0007, 0.0769, -0.0728],
+  curly: [0.0006, 0.153, -0.0114],
+  wavy: [0, 0.0519, -0.0113],
 };
+
+const styleFit: Record<QuaterniusHairStyle, { scale: number; crown: number; offset: [number, number, number] }> = {
+  bob: { scale: 1.12, crown: 0.55, offset: [0, 0.01, 0.012] },
+  long: { scale: 1.08, crown: 0.42, offset: [0, 0, 0.008] },
+  bun: { scale: 1.1, crown: 0.58, offset: [0, 0.015, 0.008] },
+  ponytail: { scale: 1.12, crown: 0.55, offset: [0, 0.008, 0.015] },
+  curly: { scale: 1.16, crown: 0.78, offset: [0, -0.012, 0.018] },
+  wavy: { scale: 1.12, crown: 0.55, offset: [0, 0.005, 0.012] },
+};
+
+const seatPos = new THREE.Vector3();
+const seatQuat = new THREE.Quaternion();
+const seatOffset = new THREE.Vector3();
 
 const templates = new Map<QuaterniusHairStyle, THREE.Group>();
 const inflight = new Map<QuaterniusHairStyle, Promise<THREE.Group>>();
@@ -148,47 +159,93 @@ export function clearQuaterniusHair(root: THREE.Object3D) {
   });
 }
 
-export function attachQuaterniusHair(root: THREE.Object3D, look: AvatarLook, style: QuaterniusHairStyle) {
+function rotationFromRoot(node: THREE.Object3D, root: THREE.Object3D, target: THREE.Quaternion) {
+  target.identity();
+  const chain: THREE.Quaternion[] = [];
+  let current: THREE.Object3D | null = node;
+  while (current && current !== root) {
+    chain.push(current.quaternion);
+    current = current.parent;
+  }
+  for (let i = chain.length - 1; i >= 0; i -= 1) target.multiply(chain[i]);
+  return target;
+}
+
+export function seatQuaterniusHair(root: THREE.Object3D) {
+  const hair = root.getObjectByName('QuaterniusHair');
+  if (!hair) return false;
+  const style = hair.userData.hairStyle as QuaterniusHairStyle | undefined;
+  const fit = style ? styleFit[style] : undefined;
+  if (!fit) return false;
+  const head = root.getObjectByName('Head');
+  if (!head) return false;
+  if (hair.parent !== root) root.add(hair);
+
+  head.updateWorldMatrix(true, false);
+  rotationFromRoot(head, root, seatQuat);
+  head.getWorldPosition(seatPos);
+  root.worldToLocal(seatPos);
+
+  const faceMesh = root.getObjectByName('FaceHead') as THREE.Mesh | null;
+  const hx = Math.max(0.5, head.scale.x);
+  const hy = Math.max(0.5, head.scale.y);
+  const hz = Math.max(0.5, head.scale.z);
+  const cover = Math.min(1.05, 1 + Math.max(0, Math.max(hx, hy, hz) - 1) * 0.35);
+  let scale = fit.scale * cover;
+  const top = head.getObjectByName('HeadTop_End');
+  const center = meshCenter[style];
+  let drop = 0;
+  if (faceMesh) {
+    faceMesh.geometry.computeBoundingBox();
+    const box = faceMesh.geometry.boundingBox;
+    const face = faceMesh.parent;
+    if (box && face && !box.isEmpty()) {
+      const headW = (box.max.x - box.min.x) * face.scale.x;
+      scale = Math.min(scale, Math.max(0.9, headW * 4.2));
+      drop = 0.038;
+    }
+  }
+  seatOffset.set(
+    (top?.position.x ?? 0) * hx + fit.offset[0] - center[0] * scale,
+    (top?.position.y ?? 0.22) * hy * fit.crown + fit.offset[1] - center[1] * scale - drop,
+    (top?.position.z ?? 0.04) * hz + fit.offset[2] - center[2] * scale,
+  );
+  seatOffset.applyQuaternion(seatQuat);
+  const faceGroup = root.getObjectByName('FacePreset');
+  const seatTuck = typeof faceGroup?.userData.seatTuck === 'number' ? faceGroup.userData.seatTuck : 0;
+
+  const token = [
+    style,
+    scale.toFixed(4),
+    seatOffset.x.toFixed(4),
+    seatOffset.y.toFixed(4),
+    seatOffset.z.toFixed(4),
+    seatPos.x.toFixed(4),
+    seatPos.y.toFixed(4),
+    seatPos.z.toFixed(4),
+    seatQuat.x.toFixed(4),
+    seatQuat.y.toFixed(4),
+    seatQuat.z.toFixed(4),
+    seatQuat.w.toFixed(4),
+    seatTuck.toFixed(4),
+  ].join('|');
+  if (hair.userData.seatToken === token && hair.parent === root) return true;
+  hair.userData.seatToken = token;
+  hair.position.copy(seatPos).add(seatOffset);
+  hair.position.y -= seatTuck;
+  hair.quaternion.copy(seatQuat);
+  hair.scale.setScalar(scale);
+  return true;
+}
+
+export function attachQuaterniusHair(root: THREE.Object3D, style: QuaterniusHairStyle) {
   clearQuaterniusHair(root);
   const hair = cloneQuaterniusHair(style);
   if (!hair) return false;
-
-  const headMesh = root.getObjectByName('Wolf3D_Head');
-  const headBone = root.getObjectByName('Head');
-  root.updateMatrixWorld(true);
-
-  const box = new THREE.Box3();
-  if (headMesh) box.setFromObject(headMesh);
-  if (box.isEmpty() && headBone) box.setFromObject(headBone);
-
-  const fit = styleFit[style];
-  const rootScale = new THREE.Vector3();
-  root.getWorldScale(rootScale);
-  const invRoot = 1 / Math.max(Math.abs(rootScale.x), 0.001);
-
   root.add(hair);
-
-  if (box.isEmpty()) {
-    const fallback = headBone?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0, 1.45, 0);
-    root.worldToLocal(fallback);
-    hair.position.set(fallback.x + fit.offset[0], fallback.y + 0.1 + fit.offset[1], fallback.z + fit.offset[2]);
-    hair.scale.setScalar(1.15 * fit.scale * invRoot * (0.94 + look.head * 0.12));
-    hair.updateMatrixWorld(true);
-    return true;
+  if (!seatQuaterniusHair(root)) {
+    hair.scale.setScalar(styleFit[style].scale);
+    hair.position.set(0, 1.55, 0);
   }
-
-  const center = new THREE.Vector3();
-  const size = new THREE.Vector3();
-  box.getCenter(center);
-  box.getSize(size);
-
-  const ratio = (size.x / REF_HEAD.x + size.y / REF_HEAD.y) * 0.5;
-  const scale = Math.max(1.15, Math.min(2.4, ratio * fit.scale * invRoot * (0.96 + look.head * 0.1)));
-
-  const local = center.clone();
-  root.worldToLocal(local);
-  hair.position.set(local.x + fit.offset[0], local.y + fit.offset[1], local.z + fit.offset[2]);
-  hair.scale.setScalar(scale);
-  hair.updateMatrixWorld(true);
   return true;
 }

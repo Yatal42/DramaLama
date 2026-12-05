@@ -18,18 +18,21 @@ import { dayKey, sameDay, yesterdayKey } from '@/lib/day';
 import { celebrateCheckIn, celebrateMission } from '@/lib/loop';
 import { isMissionClaimed, mergeClaimedToday } from '@/lib/missions';
 import {
-  checkInPoints,
-  episodeFinishPoints,
+  bonusExpiryDays,
+  checkInPayout,
+  episodeCoinPrice,
+  episodeFinishCoins,
+  rewardedAdCoins,
+  rewardedAdDailyCap,
   seriesCommentCoinCap,
   seriesCommentCoins,
   seriesCommentSeriesCap,
-  streakBonusPoints,
   welcomeCoins,
 } from '@/lib/rewards';
 import { ensureGuest, replaceToken } from '@/lib/session';
 
 const walletKey = 'dramalama.wallet';
-export { welcomeCoins, checkInPoints, streakBonusPoints };
+export { welcomeCoins };
 export const commentPoints = 5;
 export const likePoints = 2;
 export const sharePoints = 5;
@@ -65,6 +68,11 @@ type WalletState = {
   avatarColor: string;
   providers: SignInProvider[];
   coins: number;
+  paidCoins: number;
+  bonusCoins: number;
+  bonusExpiresAt?: number;
+  adRewardDay?: string;
+  adRewardsToday: number;
   points: number;
   streak: number;
   lastCheckIn?: string;
@@ -105,9 +113,9 @@ type WalletContextValue = WalletState & {
   vipActive: boolean;
   vipRenews?: string;
   checkedInToday: boolean;
+  adsRemaining: number;
   serverBacked: boolean;
   checkIn: () => Promise<{ earned: number; points: number }>;
-  spendPoints: (amount: number, title: string) => boolean;
   applyPoints: (points: number, entry?: { title: string; amount: number }) => void;
   canWatch: (show: Series, episode: Episode) => boolean;
   unlockWithCoins: (episodeId: string, price: number, title: string) => Promise<UnlockResult>;
@@ -176,6 +184,41 @@ function withTx(state: WalletState, title: string, amount: number, currency: Tra
   return { ...state, transactions: [entry, ...state.transactions].slice(0, 60) };
 }
 
+function coinBalances(paidCoins: number, bonusCoins: number, bonusExpiresAt?: number) {
+  return { paidCoins, bonusCoins, coins: paidCoins + bonusCoins, bonusExpiresAt };
+}
+
+function settleLocal(state: WalletState): WalletState {
+  if (!state.bonusExpiresAt || state.bonusExpiresAt > Date.now() || state.bonusCoins <= 0) return state;
+  const expired = state.bonusCoins;
+  return withTx({ ...state, ...coinBalances(state.paidCoins, 0, undefined) }, 'Bonus expired', -expired, 'coins');
+}
+
+function giveBonus(state: WalletState, amount: number, title: string): WalletState {
+  const current = settleLocal(state);
+  const expires = Date.now() + bonusExpiryDays * 24 * 60 * 60 * 1000;
+  return withTx(
+    { ...current, ...coinBalances(current.paidCoins, current.bonusCoins + amount, expires) },
+    title,
+    amount,
+    'coins',
+  );
+}
+
+function applyServerCoins(
+  state: WalletState,
+  body: { coins?: number; paidCoins?: number; bonusCoins?: number; bonusExpiresAt?: string | null },
+): WalletState {
+  if (typeof body.paidCoins === 'number' && typeof body.bonusCoins === 'number') {
+    return {
+      ...state,
+      ...coinBalances(body.paidCoins, body.bonusCoins, body.bonusExpiresAt ? Date.parse(body.bonusExpiresAt) : undefined),
+    };
+  }
+  if (typeof body.coins === 'number') return { ...state, coins: body.coins };
+  return state;
+}
+
 function initialState(): WalletState {
   const customerId = newCustomerId();
   return {
@@ -184,7 +227,11 @@ function initialState(): WalletState {
     email: '',
     avatarColor: avatarColors[0],
     providers: [],
+    paidCoins: 0,
+    bonusCoins: apiEnabled ? 0 : welcomeCoins,
     coins: apiEnabled ? 0 : welcomeCoins,
+    bonusExpiresAt: apiEnabled ? undefined : Date.now() + bonusExpiryDays * 24 * 60 * 60 * 1000,
+    adRewardsToday: 0,
     points: 0,
     streak: 0,
     commentsToday: 0,
@@ -230,8 +277,21 @@ function readState(raw: string | null): WalletState | undefined {
       ...base,
       ...parsed,
       customerId: parsed.customerId,
-      coins: typeof parsed.coins === 'number' ? parsed.coins : base.coins,
-      points: typeof parsed.points === 'number' ? parsed.points : 0,
+      ...(() => {
+        const legacyCoins = typeof parsed.coins === 'number' ? parsed.coins : base.coins;
+        const legacyPoints = typeof parsed.points === 'number' ? parsed.points : 0;
+        const split = typeof parsed.paidCoins === 'number' && typeof parsed.bonusCoins === 'number';
+        const paidCoins = split ? (parsed.paidCoins as number) : 0;
+        const bonusCoins = split ? (parsed.bonusCoins as number) : legacyCoins + legacyPoints;
+        return coinBalances(
+          paidCoins,
+          bonusCoins,
+          typeof parsed.bonusExpiresAt === 'number' ? parsed.bonusExpiresAt : base.bonusExpiresAt,
+        );
+      })(),
+      adRewardsToday: typeof parsed.adRewardsToday === 'number' ? parsed.adRewardsToday : 0,
+      adRewardDay: typeof parsed.adRewardDay === 'string' ? parsed.adRewardDay : undefined,
+      points: 0,
       streak: typeof parsed.streak === 'number' ? parsed.streak : 0,
       commentsToday: typeof parsed.commentsToday === 'number' ? parsed.commentsToday : 0,
       likesToday: typeof parsed.likesToday === 'number' ? parsed.likesToday : 0,
@@ -355,6 +415,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       }>('/me'),
       api<{
         coins: number;
+        paidCoins?: number;
+        bonusCoins?: number;
+        bonusExpiresAt?: string | null;
         points: number;
         unlocked: string[];
         vipUntil: string | null;
@@ -365,13 +428,14 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         claimedMissions?: string[];
         welcomePopupPending?: boolean;
         commentSeriesRewarded?: number;
+        adsToday?: number;
       }>(`/me/wallet?localDate=${encodeURIComponent(dayKey())}`),
     ]);
     if (!me.ok || !wallet.ok) return;
     serverReady.current = true;
     const current = stateRef.current;
     commit({
-      ...current,
+      ...applyServerCoins(current, wallet.body),
       customerId: me.body.customerId,
       displayName: me.body.displayName,
       email: me.body.email,
@@ -380,8 +444,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       matureFilter: me.body.matureFilter,
       autoUnlock: me.body.autoUnlock,
       notifications: me.body.notificationsEnabled,
-      coins: wallet.body.coins,
-      points: typeof wallet.body.points === 'number' ? wallet.body.points : current.points,
+      points: 0,
+      adRewardsToday: typeof wallet.body.adsToday === 'number' ? wallet.body.adsToday : current.adRewardsToday,
+      adRewardDay: dayKey(),
       streak: typeof wallet.body.streak === 'number' ? wallet.body.streak : current.streak,
       lastCheckIn:
         wallet.body.lastCheckIn === undefined ? current.lastCheckIn : (wallet.body.lastCheckIn ?? undefined),
@@ -428,70 +493,55 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   const checkIn = useCallback(async () => {
     const current = stateRef.current;
     const now = dayKey();
-    if (checkLock.current || sameDay(current.lastCheckIn)) return { earned: 0, points: current.points };
+    if (checkLock.current || sameDay(current.lastCheckIn)) return { earned: 0, points: 0 };
     checkLock.current = true;
     try {
       if (apiEnabled) {
-        const result = await api<{ earned: number; points: number; coins?: number; streak: number; date: string }>(
-          '/me/checkin',
-          {
-            method: 'POST',
-            body: JSON.stringify({ localDate: now }),
-          },
-        );
-        if (!result.ok) return { earned: 0, points: stateRef.current.points };
+        const result = await api<{
+          earned: number;
+          points: number;
+          coins?: number;
+          paidCoins?: number;
+          bonusCoins?: number;
+          bonusExpiresAt?: string | null;
+          streak: number;
+          date: string;
+        }>('/me/checkin', {
+          method: 'POST',
+          body: JSON.stringify({ localDate: now }),
+        });
+        if (!result.ok) return { earned: 0, points: 0 };
         const latest = stateRef.current;
         const title = result.body.streak % 7 === 0 ? `Day ${result.body.streak} check-in` : 'Daily check-in';
         let next: WalletState = {
-          ...latest,
-          points: result.body.points,
-          coins: typeof result.body.coins === 'number' ? result.body.coins : latest.coins,
+          ...applyServerCoins(latest, result.body),
           streak: result.body.streak,
           lastCheckIn: result.body.date,
         };
         if (result.body.earned > 0) {
-          next = withTx(
-            {
-              ...next,
-              celebration: celebrateCheckIn(result.body.earned, result.body.streak),
-            },
-            title,
-            result.body.earned,
-            'points',
-          );
+          next = {
+            ...withTx(next, title, result.body.earned, 'coins'),
+            celebration: celebrateCheckIn(result.body.earned, result.body.streak),
+          };
         }
         commit(next);
-        return { earned: result.body.earned, points: result.body.points };
+        return { earned: result.body.earned, points: 0 };
       }
       const streak = sameDay(current.lastCheckIn, yesterdayKey()) ? current.streak + 1 : 1;
-      const earned = checkInPoints + (streak % 7 === 0 ? streakBonusPoints : 0);
-      const points = current.points + earned;
+      const earned = checkInPayout(streak);
       const title = streak % 7 === 0 ? `Day ${streak} check-in` : 'Daily check-in';
-      let next: WalletState = {
-        ...current,
+      const next = {
+        ...giveBonus(current, earned, title),
         streak,
         lastCheckIn: now,
-        points,
         celebration: celebrateCheckIn(earned, streak),
       };
-      next = withTx(next, title, earned, 'points');
       commit(next);
-      return { earned, points };
+      return { earned, points: 0 };
     } finally {
       checkLock.current = false;
     }
   }, [commit]);
-
-  const spendPoints = useCallback(
-    (amount: number, title: string) => {
-      if (amount <= 0 || apiEnabled) return false;
-      const current = stateRef.current;
-      if (current.points < amount) return false;
-      commit(withTx({ ...current, points: current.points - amount }, title, -amount, 'points'));
-      return true;
-    },
-    [commit],
-  );
 
   const applyPoints = useCallback(
     (points: number, entry?: { title: string; amount: number }) => {
@@ -504,32 +554,48 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   );
 
   const unlockWithCoins = useCallback(
-    async (episodeId: string, price: number, title: string): Promise<UnlockResult> => {
+    async (episodeId: string, _price: number, title: string): Promise<UnlockResult> => {
       if (apiEnabled) {
-        const result = await api<{ coins?: number; message?: string }>(`/episodes/${episodeId}/unlock`, {
-          method: 'POST',
-          body: JSON.stringify({ method: 'coins', idempotencyKey: `${episodeId}-${Date.now()}` }),
-        });
+        const result = await api<{ coins?: number; charged?: number; message?: string }>(
+          `/episodes/${episodeId}/unlock`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ method: 'coins', idempotencyKey: `${episodeId}-${Date.now()}` }),
+          },
+        );
         if (result.status === 402) return { ok: false, reason: 'balance' };
         if (!result.ok || typeof result.body.coins !== 'number') {
           return { ok: false, reason: 'unavailable', message: result.body.message ?? 'Unlock failed.' };
         }
         const current = stateRef.current;
-        commit({
-          ...current,
-          coins: result.body.coins,
-          unlocked: current.unlocked.includes(episodeId) ? current.unlocked : [...current.unlocked, episodeId],
-        });
+        const charged = episodeCoinPrice;
+        commit(
+          withTx(
+            {
+              ...applyServerCoins(current, result.body),
+              unlocked: current.unlocked.includes(episodeId) ? current.unlocked : [...current.unlocked, episodeId],
+            },
+            title,
+            -charged,
+            'coins',
+          ),
+        );
         return { ok: true };
       }
-      const current = stateRef.current;
+      const current = settleLocal(stateRef.current);
       if ((current.vipUntil ?? 0) > Date.now() || current.unlocked.includes(episodeId)) return { ok: true };
-      if (current.coins < price) return { ok: false, reason: 'balance' };
+      if (current.coins < episodeCoinPrice) return { ok: false, reason: 'balance' };
+      const paidSpend = Math.min(current.paidCoins, episodeCoinPrice);
+      const bonusSpend = episodeCoinPrice - paidSpend;
       commit(
         withTx(
-          { ...current, coins: current.coins - price, unlocked: [...current.unlocked, episodeId] },
+          {
+            ...current,
+            ...coinBalances(current.paidCoins - paidSpend, current.bonusCoins - bonusSpend, current.bonusExpiresAt),
+            unlocked: [...current.unlocked, episodeId],
+          },
           title,
-          -price,
+          -episodeCoinPrice,
           'coins',
         ),
       );
@@ -540,41 +606,49 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   const unlockWithAd = useCallback(
     async (episodeId: string, title: string): Promise<UnlockResult> => {
+      const current = settleLocal(stateRef.current);
+      const today = dayKey();
+      const used = sameDay(current.adRewardDay) ? current.adRewardsToday : 0;
+      if (used >= rewardedAdDailyCap) {
+        return { ok: false, reason: 'unavailable', message: 'המכסה היומית של הפרסומות נגמרה.' };
+      }
+      const idempotencyKey = `ad-${today}-${used + 1}`;
       if (apiEnabled) {
-        const result = await api<{ unlocked?: boolean; episodeId?: string; message?: string }>('/ads/reward-ticket', {
+        const result = await api<{
+          earned?: number;
+          capped?: boolean;
+          message?: string;
+          coins?: number;
+          paidCoins?: number;
+          bonusCoins?: number;
+          bonusExpiresAt?: string | null;
+          adsToday?: number;
+        }>('/ads/reward-ticket', {
           method: 'POST',
-          body: JSON.stringify({ episodeId }),
+          body: JSON.stringify({ episodeId, localDate: today, idempotencyKey }),
         });
-        if (!result.ok || result.body.unlocked !== true) {
-          return {
-            ok: false,
-            reason: 'unavailable',
-            message: result.body.message ?? 'The ad was not confirmed.',
-          };
+        if (!result.ok) {
+          return { ok: false, reason: 'unavailable', message: result.body.message ?? 'הפרסומת לא אושרה.' };
         }
-        const current = stateRef.current;
-        const id = result.body.episodeId ?? episodeId;
+        if (result.body.capped || (result.body.earned ?? 0) <= 0) {
+          commit({
+            ...applyServerCoins(stateRef.current, result.body),
+            adRewardDay: today,
+            adRewardsToday: result.body.adsToday ?? used,
+          });
+          return { ok: false, reason: 'unavailable', message: 'המכסה היומית של הפרסומות נגמרה.' };
+        }
         commit({
-          ...current,
-          unlocked: current.unlocked.includes(id) ? current.unlocked : [...current.unlocked, id],
+          ...withTx(applyServerCoins(stateRef.current, result.body), title, result.body.earned ?? rewardedAdCoins, 'coins'),
+          adRewardDay: today,
+          adRewardsToday: result.body.adsToday ?? used + 1,
         });
         return { ok: true };
       }
-      const current = stateRef.current;
-      if ((current.vipUntil ?? 0) > Date.now() || current.unlocked.includes(episodeId)) return { ok: true };
       commit({
-        ...current,
-        unlocked: [...current.unlocked, episodeId],
-        transactions: [
-          {
-            id: `ad-${episodeId}-${Date.now()}`,
-            title,
-            amount: 0,
-            currency: 'coins',
-            at: Date.now(),
-          } satisfies Transaction,
-          ...current.transactions,
-        ].slice(0, 60),
+        ...giveBonus(current, rewardedAdCoins, title),
+        adRewardDay: today,
+        adRewardsToday: used + 1,
       });
       return { ok: true };
     },
@@ -596,22 +670,33 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const product = getProduct(productId);
       if (!product) return { ok: false, message: 'That pack is not available.' };
       if (product.kind === 'points') {
-        return { ok: false, message: 'Points are earned by playing. The store does not sell them.' };
+        return { ok: false, message: 'The store sells coin packs and VIP.' };
       }
       const current = stateRef.current;
       let next: WalletState = { ...current, purchases: [productId, ...current.purchases] };
       if (product.kind === 'coins') {
-        let amount = (product.coins ?? 0) + (product.bonusCoins ?? 0);
+        const settled = settleLocal(current);
+        const pack = product.coins ?? 0;
+        let bonus = product.bonusCoins ?? 0;
         let title = product.title;
-        if (!current.firstPurchaseDone) {
-          amount += firstPurchaseBonus;
-          next.firstPurchaseDone = true;
+        if (!settled.firstPurchaseDone) {
+          bonus += firstPurchaseBonus;
           title = `${product.title} + ${firstPurchaseBonus} first-purchase bonus`;
         }
-        next.coins += amount;
-        next = withTx(next, title, amount, 'coins');
+        const expires = bonus > 0 ? Date.now() + bonusExpiryDays * 24 * 60 * 60 * 1000 : settled.bonusExpiresAt;
+        next = withTx(
+          {
+            ...settled,
+            ...coinBalances(settled.paidCoins + pack, settled.bonusCoins + bonus, expires),
+            purchases: [productId, ...settled.purchases],
+            firstPurchaseDone: true,
+          },
+          title,
+          pack + bonus,
+          'coins',
+        );
         commit(next);
-        return { ok: true, message: `${amount} coins added.` };
+        return { ok: true, message: `${pack + bonus} coins added.` };
       }
       const start = Math.max(current.vipUntil ?? 0, now);
       next.vipUntil = start + (product.vipDays ?? 7) * 24 * 60 * 60 * 1000;
@@ -639,8 +724,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       if (result.ok && result.body.wallet) {
         const current = stateRef.current;
         commit({
-          ...current,
-          coins: result.body.wallet.coins,
+          ...applyServerCoins(current, result.body.wallet),
           unlocked: result.body.wallet.unlocked,
           vipUntil: result.body.wallet.vipUntil ? Date.parse(result.body.wallet.vipUntil) : undefined,
           vipPlan: result.body.wallet.vipPlan ?? undefined,
@@ -667,9 +751,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     (
       dayName: 'commentDay' | 'likeDay' | 'shareDay',
       countName: 'commentsToday' | 'likesToday' | 'sharesToday',
-      cap: number,
-      points: number,
-      title: string,
+      _cap: number,
+      _points: number,
+      _title: string,
     ) => {
       const current = stateRef.current;
       const now = dayKey();
@@ -682,16 +766,13 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         });
         return 0;
       }
-      const earned = count < cap ? points : 0;
       let next: WalletState = {
         ...current,
         [dayName]: now,
         [countName]: count + 1,
-        points: current.points + earned,
       };
-      if (earned > 0) next = withTx(next, title, earned, 'points');
       commit(next);
-      return earned;
+      return 0;
     },
     [commit],
   );
@@ -770,29 +851,23 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const firstEver = current.finishedEpisodes.length === 0;
       const finishedEpisodes = [...current.finishedEpisodes, episodeId];
       if (!apiEnabled) {
-        let next: WalletState = {
-          ...current,
+        commit({
+          ...giveBonus(current, episodeFinishCoins, 'Episode finished'),
           finishedEpisodes,
-          points: current.points + episodeFinishPoints,
-        };
-        next = withTx(next, 'Episode finished', episodeFinishPoints, 'points');
-        commit(next);
+        });
         return firstEver;
       }
       commit({ ...current, finishedEpisodes });
-      void api<{ earned: number; points: number; coins?: number }>(
-        `/me/episodes/${encodeURIComponent(episodeId)}/reward`,
-        { method: 'POST', body: '{}' },
-      ).then((result) => {
+      void api<{
+        earned: number;
+        coins?: number;
+        paidCoins?: number;
+        bonusCoins?: number;
+        bonusExpiresAt?: string | null;
+      }>(`/me/episodes/${encodeURIComponent(episodeId)}/reward`, { method: 'POST', body: '{}' }).then((result) => {
         if (!result.ok || result.body.earned <= 0) return;
         const latest = stateRef.current;
-        let next: WalletState = {
-          ...latest,
-          points: result.body.points,
-          coins: typeof result.body.coins === 'number' ? result.body.coins : latest.coins,
-        };
-        next = withTx(next, 'Episode finished', result.body.earned, 'points');
-        commit(next);
+        commit(withTx(applyServerCoins(latest, result.body), 'Episode finished', result.body.earned, 'coins'));
       });
       return firstEver;
     },
@@ -809,48 +884,42 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       claimLock.current.add(key);
       try {
         if (apiEnabled) {
-          const result = await api<{ earned: number; points: number; coins?: number }>(
-            '/me/missions/' + encodeURIComponent(id) + '/claim',
-            {
-              method: 'POST',
-              body: JSON.stringify({ localDate: dayKey() }),
-            },
-          );
+          const result = await api<{
+            earned: number;
+            points: number;
+            coins?: number;
+            paidCoins?: number;
+            bonusCoins?: number;
+            bonusExpiresAt?: string | null;
+          }>('/me/missions/' + encodeURIComponent(id) + '/claim', {
+            method: 'POST',
+            body: JSON.stringify({ localDate: dayKey() }),
+          });
           const latest = stateRef.current;
-          if (!result.ok) return { earned: 0, points: latest.points };
+          if (!result.ok) return { earned: 0, points: 0 };
           const claimedMissions = isMissionClaimed(latest.claimedMissions, id)
             ? latest.claimedMissions
             : [...latest.claimedMissions, key];
           if (result.body.earned <= 0) {
             commit({
-              ...latest,
-              points: result.body.points,
-              coins: typeof result.body.coins === 'number' ? result.body.coins : latest.coins,
+              ...applyServerCoins(latest, result.body),
               claimedMissions,
             });
-            return { earned: 0, points: result.body.points };
+            return { earned: 0, points: 0 };
           }
-          let next: WalletState = {
-            ...latest,
-            points: result.body.points,
-            coins: typeof result.body.coins === 'number' ? result.body.coins : latest.coins,
+          commit({
+            ...withTx(applyServerCoins(latest, result.body), title, result.body.earned, 'coins'),
             claimedMissions,
             celebration: celebrateMission(title, result.body.earned),
-          };
-          next = withTx(next, title, result.body.earned, 'points');
-          commit(next);
-          return { earned: result.body.earned, points: result.body.points };
+          });
+          return { earned: result.body.earned, points: 0 };
         }
-        const points = current.points + reward;
-        let next: WalletState = {
-          ...current,
-          points,
+        commit({
+          ...giveBonus(current, reward, title),
           claimedMissions: [...current.claimedMissions, key],
           celebration: celebrateMission(title, reward),
-        };
-        next = withTx(next, title, reward, 'points');
-        commit(next);
-        return { earned: reward, points };
+        });
+        return { earned: reward, points: 0 };
       } finally {
         claimLock.current.delete(key);
       }
@@ -1039,8 +1108,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
         ? new Date(state.vipUntil ?? 0).toLocaleDateString('en', { month: 'short', day: 'numeric' })
         : undefined,
       checkedInToday,
+      adsRemaining: Math.max(0, rewardedAdDailyCap - (sameDay(state.adRewardDay) ? state.adRewardsToday : 0)),
       checkIn,
-      spendPoints,
       applyPoints,
       canWatch,
       unlockWithCoins,
@@ -1072,7 +1141,6 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       vipActive,
       checkedInToday,
       checkIn,
-      spendPoints,
       applyPoints,
       canWatch,
       unlockWithCoins,

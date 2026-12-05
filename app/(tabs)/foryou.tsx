@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { Icon } from '@/components/Icon';
 import { ShortPage } from '@/components/ShortPlayer';
 import { colors } from '@/constants/theme';
 import { useCatalog } from '@/context/Catalog';
+import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
 import { openEpisode } from '@/lib/nav';
@@ -27,6 +28,8 @@ function orderForYou(list: Series[]) {
 export default function ForYouScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
+  const { markProgress } = usePlayback();
+  const playhead = useRef({ seriesId: '', episodeId: '', positionSec: 0 });
   const { hideMature, trending } = useCatalog();
   const feed = useMemo(
     () => orderForYou(hideMature(trending, wallet.matureFilter)),
@@ -54,6 +57,16 @@ export default function ForYouScreen() {
     if (!focused || !episode) return;
     preloadUnlockedEpisode(episode.id, episode.videoUrl, true);
   }, [focused, upcoming]);
+
+  function watchSeries(show: Series) {
+    const episode = show.episodes[0];
+    if (!episode) return;
+    const head = playhead.current;
+    if (head.seriesId === show.id && head.episodeId === episode.id && head.positionSec > 1) {
+      markProgress(show.id, episode.id, head.positionSec);
+    }
+    openEpisode(show.id, episode.id);
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -89,9 +102,18 @@ export default function ForYouScreen() {
               muted={muted}
               captions={wallet.captions}
               loop
+              onProgress={
+                itemIndex === safeIndex
+                  ? (positionSec) => {
+                      const episode = item.episodes[0];
+                      if (!episode) return;
+                      playhead.current = { seriesId: item.id, episodeId: episode.id, positionSec };
+                    }
+                  : undefined
+              }
               onChromeVisible={itemIndex === safeIndex ? setChromeOn : undefined}
               onEpisodes={() => setSheetShow(item)}
-              info={<FeedInfo show={item} />}
+              info={<FeedInfo show={item} onWatch={() => watchSeries(item)} />}
             />
           )}
         />
@@ -122,7 +144,7 @@ export default function ForYouScreen() {
   );
 }
 
-function FeedInfo({ show }: { show: Series }) {
+function FeedInfo({ show, onWatch }: { show: Series; onWatch: () => void }) {
   return (
     <View>
       <View style={styles.tags}>
@@ -138,7 +160,7 @@ function FeedInfo({ show }: { show: Series }) {
         {show.synopsis}
       </Text>
       <Pressable
-        onPress={() => openEpisode(show.id, show.episodes[0].id)}
+        onPress={onWatch}
         style={({ pressed }) => [styles.cta, pressed && styles.pressed]}>
         <Icon name="episodes" size={16} color={colors.text} />
         <Text style={styles.ctaText}>Watch full series · {show.episodes.length} episodes</Text>

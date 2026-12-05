@@ -1,7 +1,17 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AvatarStage, type AvatarFocus } from '@/components/avatar/AvatarStage';
@@ -82,6 +92,8 @@ function differs(look: AvatarLook, patch: Partial<AvatarLook>) {
 
 export default function AvatarScreen() {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const stageHeight = Math.min(420, Math.max(300, Math.round(windowHeight * 0.4)));
   const { look, update, randomize, reset } = useAvatar();
   const chat = useCompanionChat();
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -226,7 +238,7 @@ export default function AvatarScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.stageBlock}>
+      <View style={[styles.stageBlock, { height: stageHeight }]}>
         <View style={styles.stageFrame}>
           <LinearGradient
             colors={['#4A2030', '#12080C', '#2A141C']}
@@ -261,6 +273,7 @@ export default function AvatarScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.catScroller}
           contentContainerStyle={styles.catRow}>
           {tabs.map((item) => {
             const selected = item === tab;
@@ -794,7 +807,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   stageBlock: {
-    flex: 1,
     paddingHorizontal: 12,
     paddingBottom: 8,
   },
@@ -845,6 +857,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   sheet: {
+    flex: 1,
     backgroundColor: colors.bgRaised,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -861,6 +874,11 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 999,
     backgroundColor: colors.line,
+  },
+  catScroller: {
+    flexGrow: 0,
+    flexShrink: 0,
+    height: 48,
   },
   catRow: {
     paddingHorizontal: 16,
@@ -895,7 +913,7 @@ const styles = StyleSheet.create({
     color: colors.onAccent,
   },
   panel: {
-    maxHeight: 292,
+    flex: 1,
   },
   panelContent: {
     paddingBottom: 6,

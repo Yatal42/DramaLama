@@ -12,7 +12,10 @@ import {
   wallets,
 } from '../db/schema';
 import {
+  bonusExpiryDays,
   episodeCoinPrice,
+  rewardedAdCoins,
+  rewardedAdDailyCap,
   seriesCommentCoinCap,
   seriesCommentCoins,
   seriesCommentSeriesCap,
@@ -29,6 +32,7 @@ export type WalletView = {
   bonusCoins: number;
   coins: number;
   points: number;
+  bonusExpiresAt: string | null;
   vipActive: boolean;
   vipUntil: string | null;
   vipPlan: string | null;
@@ -48,8 +52,124 @@ export function vipFrom(row: { status: string; periodEnd: Date; productId: strin
   };
 }
 
+type WalletRow = typeof wallets.$inferSelect;
+
+function expiryFrom(now: Date) {
+  return new Date(now.getTime() + bonusExpiryDays * 24 * 60 * 60 * 1000);
+}
+
+export async function settleWallet(tx: Tx, wallet: WalletRow) {
+  let current = wallet;
+  if (current.points > 0) {
+    const key = `points-fold:${current.userId}`;
+    const [existing] = await tx
+      .select({ id: ledgerEntries.id })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.idempotencyKey, key));
+    if (!existing) {
+      const now = new Date();
+      await tx.insert(ledgerEntries).values({
+        id: newId(),
+        userId: current.userId,
+        currency: 'coins_bonus',
+        amount: current.points,
+        reason: 'points_fold',
+        refType: 'user',
+        refId: current.userId,
+        idempotencyKey: key,
+        createdAt: now,
+      });
+      const bonusCoins = current.bonusCoins + current.points;
+      const bonusExpiresAt = current.bonusExpiresAt ?? expiryFrom(now);
+      await tx
+        .update(wallets)
+        .set({ bonusCoins, points: 0, bonusExpiresAt })
+        .where(eq(wallets.userId, current.userId));
+      current = { ...current, bonusCoins, points: 0, bonusExpiresAt };
+    }
+  }
+  if (current.bonusExpiresAt && current.bonusExpiresAt.getTime() <= Date.now() && current.bonusCoins > 0) {
+    const key = `bonus-expire:${current.userId}:${current.bonusExpiresAt.toISOString()}`;
+    const [existing] = await tx
+      .select({ id: ledgerEntries.id })
+      .from(ledgerEntries)
+      .where(eq(ledgerEntries.idempotencyKey, key));
+    if (!existing) {
+      await tx.insert(ledgerEntries).values({
+        id: newId(),
+        userId: current.userId,
+        currency: 'coins_bonus',
+        amount: -current.bonusCoins,
+        reason: 'bonus_expiry',
+        refType: 'user',
+        refId: current.userId,
+        idempotencyKey: key,
+        createdAt: new Date(),
+      });
+      await tx
+        .update(wallets)
+        .set({ bonusCoins: 0, bonusExpiresAt: null })
+        .where(eq(wallets.userId, current.userId));
+      current = { ...current, bonusCoins: 0, bonusExpiresAt: null };
+    }
+  }
+  return current;
+}
+
+export async function grantBonus(
+  tx: Tx,
+  wallet: WalletRow,
+  input: { userId: string; amount: number; reason: string; idempotencyKey: string; refType: string; refId: string },
+) {
+  const settled = await settleWallet(tx, wallet);
+  const [existing] = await tx
+    .select({ id: ledgerEntries.id })
+    .from(ledgerEntries)
+    .where(eq(ledgerEntries.idempotencyKey, input.idempotencyKey));
+  if (existing || input.amount === 0) {
+    return {
+      earned: 0,
+      points: settled.points,
+      paidCoins: settled.paidCoins,
+      bonusCoins: settled.bonusCoins,
+      coins: settled.paidCoins + settled.bonusCoins,
+      bonusExpiresAt: settled.bonusExpiresAt ? settled.bonusExpiresAt.toISOString() : null,
+    };
+  }
+  const now = new Date();
+  const bonusExpiresAt = expiryFrom(now);
+  await tx.insert(ledgerEntries).values({
+    id: newId(),
+    userId: input.userId,
+    currency: 'coins_bonus',
+    amount: input.amount,
+    reason: input.reason,
+    refType: input.refType,
+    refId: input.refId,
+    idempotencyKey: input.idempotencyKey,
+    createdAt: now,
+  });
+  const bonusCoins = settled.bonusCoins + input.amount;
+  await tx
+    .update(wallets)
+    .set({ bonusCoins, bonusExpiresAt })
+    .where(eq(wallets.userId, input.userId));
+  return {
+    earned: input.amount,
+    points: settled.points,
+    paidCoins: settled.paidCoins,
+    bonusCoins,
+    coins: settled.paidCoins + bonusCoins,
+    bonusExpiresAt: bonusExpiresAt.toISOString(),
+  };
+}
+
 export async function walletView(userId: string): Promise<WalletView> {
   const { db } = await getDatabase();
+  await db.transaction(async (tx) => {
+    const [row] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+    if (row) await settleWallet(tx, row);
+  });
   const [wallet] = await db.select().from(wallets).where(eq(wallets.userId, userId));
   const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId));
   const product = subscription
@@ -74,6 +194,7 @@ export async function walletView(userId: string): Promise<WalletView> {
     bonusCoins,
     coins: paidCoins + bonusCoins,
     points: wallet?.points ?? 0,
+    bonusExpiresAt: wallet?.bonusExpiresAt ? wallet.bonusExpiresAt.toISOString() : null,
     ...vip,
     unlocked: owned.map((row) => row.episodeId),
     welcomePopupPending: wallet?.welcomePopupPending ?? false,
@@ -93,28 +214,19 @@ export async function walletView(userId: string): Promise<WalletView> {
 export async function grantWelcome(userId: string) {
   const { db } = await getDatabase();
   await db.transaction(async (tx) => {
-    const key = `welcome:${userId}`;
-    const [existing] = await tx
-      .select({ id: ledgerEntries.id })
-      .from(ledgerEntries)
-      .where(eq(ledgerEntries.idempotencyKey, key));
     const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
-    if (!wallet || existing) return;
-    await tx.insert(ledgerEntries).values({
-      id: newId(),
+    if (!wallet) return;
+    const granted = await grantBonus(tx, wallet, {
       userId,
-      currency: 'coins_bonus',
       amount: welcomeCoins,
       reason: 'welcome',
+      idempotencyKey: `welcome:${userId}`,
       refType: 'user',
       refId: userId,
-      idempotencyKey: key,
-      createdAt: new Date(),
     });
-    await tx
-      .update(wallets)
-      .set({ bonusCoins: wallet.bonusCoins + welcomeCoins, welcomePopupPending: true })
-      .where(eq(wallets.userId, userId));
+    if (granted.earned > 0) {
+      await tx.update(wallets).set({ welcomePopupPending: true }).where(eq(wallets.userId, userId));
+    }
   });
 }
 
@@ -129,8 +241,9 @@ export async function grantSeriesCommentCoins(userId: string, seriesId: string) 
   if (!show || show.status !== 'live') throw new HttpError(404, 'not_found', 'Series not found.');
   try {
     return await db.transaction(async (tx) => {
-      const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
-      if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+      const [locked] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+      if (!locked) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+      const wallet = await settleWallet(tx, locked);
       const coins = wallet.paidCoins + wallet.bonusCoins;
       const grants = await tx
         .select({ id: ledgerEntries.id, key: ledgerEntries.idempotencyKey })
@@ -143,22 +256,17 @@ export async function grantSeriesCommentCoins(userId: string, seriesId: string) 
       if (grants.length >= seriesCommentSeriesCap || grants.length * seriesCommentCoins >= seriesCommentCoinCap) {
         return { earned: 0, coins, capped: true, seriesId, commentSeriesRewarded: grants.length };
       }
-      await tx.insert(ledgerEntries).values({
-        id: newId(),
+      const granted = await grantBonus(tx, wallet, {
         userId,
-        currency: 'coins_bonus',
         amount: seriesCommentCoins,
         reason: 'series_comment',
+        idempotencyKey: key,
         refType: 'series',
         refId: seriesId,
-        idempotencyKey: key,
-        createdAt: new Date(),
       });
-      const bonusCoins = wallet.bonusCoins + seriesCommentCoins;
-      await tx.update(wallets).set({ bonusCoins }).where(eq(wallets.userId, userId));
       return {
-        earned: seriesCommentCoins,
-        coins: wallet.paidCoins + bonusCoins,
+        earned: granted.earned,
+        coins: granted.coins,
         capped: false,
         seriesId,
         commentSeriesRewarded: grants.length + 1,
@@ -205,6 +313,8 @@ function ledgerTitle(reason: string, refId: string | null) {
     return 'Mission';
   }
   if (reason === 'episode_finish') return 'Episode finished';
+  if (reason === 'bonus_expiry') return 'Bonus expired';
+  if (reason === 'points_fold') return 'Points converted';
   if (reason === 'skin') return (refId ? shopSkin(refId)?.name : undefined) ?? 'Skin';
   return reason;
 }
@@ -236,8 +346,9 @@ export async function unlockWithCoins(userId: string, episodeId: string, idempot
         ),
       );
     const priced = await episodePrice(tx, episodeId);
-    const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
-    if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+    const [lockedWallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+    if (!lockedWallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+    const wallet = await settleWallet(tx, lockedWallet);
     const [owned] = await tx
       .select()
       .from(entitlements)
@@ -259,9 +370,9 @@ export async function unlockWithCoins(userId: string, episodeId: string, idempot
       });
     }
     let remaining = priced.price;
-    const bonusSpend = Math.min(wallet.bonusCoins, remaining);
-    remaining -= bonusSpend;
-    const paidSpend = remaining;
+    const paidSpend = Math.min(wallet.paidCoins, remaining);
+    remaining -= paidSpend;
+    const bonusSpend = remaining;
     const now = new Date();
     let ledgerId: string | null = null;
     if (bonusSpend > 0) {
@@ -308,37 +419,44 @@ export async function unlockWithCoins(userId: string, episodeId: string, idempot
   });
 }
 
-export async function grantAdUnlock(userId: string, episodeId: string) {
+export async function grantAdReward(userId: string, episodeId: string, localDate: string, idempotencyKey: string) {
   const { db } = await getDatabase();
-  try {
-    return await db.transaction(async (tx) => {
-    const priced = await episodePrice(tx, episodeId);
-    const [owned] = await tx
-      .select()
-      .from(entitlements)
-      .where(and(eq(entitlements.userId, userId), eq(entitlements.episodeId, episodeId)));
-    const vip = await hasVip(tx, userId);
-    if (owned || priced.free || vip) {
+  return db.transaction(async (tx) => {
+    await episodePrice(tx, episodeId);
+    const [locked] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
+    if (!locked) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+    const wallet = await settleWallet(tx, locked);
+    const prefix = `ad:${userId}:${localDate}:`;
+    const rows = await tx
+      .select({ key: ledgerEntries.idempotencyKey })
+      .from(ledgerEntries)
+      .where(and(eq(ledgerEntries.userId, userId), eq(ledgerEntries.reason, 'ad')));
+    const adsToday = rows.filter((row) => row.key.startsWith(prefix)).length;
+    const key = `ad:${userId}:${localDate}:${idempotencyKey}`;
+    if (adsToday >= rewardedAdDailyCap) {
       return {
-        unlocked: true,
+        earned: 0,
+        capped: true,
+        unlocked: false,
         episodeId,
-        source: owned?.source ?? (vip ? 'vip' : 'free'),
+        adsToday,
+        points: wallet.points,
+        paidCoins: wallet.paidCoins,
+        bonusCoins: wallet.bonusCoins,
+        coins: wallet.paidCoins + wallet.bonusCoins,
+        bonusExpiresAt: wallet.bonusExpiresAt ? wallet.bonusExpiresAt.toISOString() : null,
       };
     }
-    await tx.insert(entitlements).values({
-      id: newId(),
+    const granted = await grantBonus(tx, wallet, {
       userId,
-      episodeId,
-      source: 'ad',
-      ledgerEntryId: null,
-      createdAt: new Date(),
+      amount: rewardedAdCoins,
+      reason: 'ad',
+      idempotencyKey: key,
+      refType: 'episode',
+      refId: episodeId,
     });
-    return { unlocked: true, episodeId, source: 'ad' as const };
-    });
-  } catch (error) {
-    if (!isUniqueError(error)) throw error;
-    return { unlocked: true, episodeId, source: 'ad' as const };
-  }
+    return { ...granted, capped: granted.earned === 0 && adsToday >= rewardedAdDailyCap, unlocked: false, episodeId, adsToday: adsToday + (granted.earned > 0 ? 1 : 0) };
+  });
 }
 
 export type StoreEvent = {

@@ -9,7 +9,7 @@ import { colors, gradients } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
 import type { Episode, Series } from '@/data/catalog';
 import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
-import { episodeCoinPrice, placeholderAdSeconds } from '@/lib/rewards';
+import { episodeCoinPrice, placeholderAdSeconds, rewardedAdCoins } from '@/lib/rewards';
 
 type PaywallSheetProps = {
   show: Series;
@@ -26,22 +26,32 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
   const [error, setError] = useState('');
   const [adSeconds, setAdSeconds] = useState<number | null>(null);
   const adEpisodeId = useRef(episode.id);
+  const completingAd = useRef(false);
   const [open, setOpen] = useState(visible);
   if (visible !== open) {
+    const opening = visible && !open;
     setOpen(visible);
-    if (visible) {
-      setError('');
-      setAdSeconds(null);
-    }
+    if (opening && adSeconds === null) setError('');
   }
 
   const finishAd = useEffectEvent(() => {
-    void wallet.unlockWithAd(adEpisodeId.current, `${show.title} · Ep. ${episode.number} · ad`).then((result) => {
-      setAdSeconds(null);
-      onAdActive?.(false);
-      if (result.ok) onUnlocked();
-      else setError(result.message ?? 'הפרסומת לא אושרה.');
-    });
+    if (completingAd.current) return;
+    completingAd.current = true;
+    const episodeId = adEpisodeId.current;
+    void wallet
+      .unlockWithAd(episodeId, `${show.title} · Ep. ${episode.number} · ad`)
+      .then((result) => {
+        if (result.ok) setError(`קיבלת ${rewardedAdCoins} מטבעות בונוס.`);
+        else setError(result.message ?? 'הפרסומת לא אושרה.');
+      })
+      .catch(() => {
+        setError('הפרסומת לא אושרה.');
+      })
+      .finally(() => {
+        completingAd.current = false;
+        setAdSeconds(null);
+        onAdActive?.(false);
+      });
   });
 
   useEffect(() => {
@@ -49,14 +59,14 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
   }, [adSeconds, onAdActive]);
 
   useEffect(() => {
-    if (adSeconds === null) return;
+    if (adSeconds === null || completingAd.current) return;
     if (adSeconds <= 0) {
       const handle = setTimeout(() => {
         finishAd();
-      }, 600);
+      }, 400);
       return () => clearTimeout(handle);
     }
-    const handle = setTimeout(() => setAdSeconds(adSeconds - 1), 1000);
+    const handle = setTimeout(() => setAdSeconds((current) => (current == null ? current : current - 1)), 1000);
     return () => clearTimeout(handle);
   }, [adSeconds]);
 
@@ -125,8 +135,8 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
             <View style={styles.ad}>
               <Text style={styles.adLabel}>פרסומת</Text>
               <Text style={styles.adCount}>{adSeconds}</Text>
-              <Text style={styles.adTitle}>הפרק ייפתח כשהספירה מגיעה ל-0</Text>
-              <Text style={styles.adBody}>אי אפשר לדלג. הפרסומת פותחת רק את הפרק הזה.</Text>
+              <Text style={styles.adTitle}>המטבעות ייכנסו כשהספירה מגיעה ל-0</Text>
+              <Text style={styles.adBody}>אי אפשר לדלג. הפרסומת מוסיפה מטבעות בונוס, והן לא פותחות את הפרק לבד.</Text>
             </View>
           ) : (
             <ScrollView showsVerticalScrollIndicator={false}>
@@ -135,7 +145,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
                 <Text style={styles.title}>פרק {episode.number} נעול</Text>
               </View>
               <Text style={styles.subtitle}>
-                {episodeCoinPrice} מטבעות לפרק. יש לך {wallet.coins}. אחרי שהמטבעות נגמרים, פרסומת או מנוי.
+                {episodeCoinPrice} מטבעות לפרק. יש לך {wallet.coins}. פרסומת מוסיפה מטבעות בונוס. מנוי פותח את כל הפרקים.
               </Text>
               {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -186,8 +196,15 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
                 ))}
               </View>
 
-              <Pressable onPress={startAd} style={styles.secondary}>
-                <Text style={styles.secondaryText}>צפו בפרסומת · {placeholderAdSeconds} שניות</Text>
+              <Pressable
+                onPress={startAd}
+                disabled={wallet.adsRemaining <= 0}
+                style={[styles.secondary, wallet.adsRemaining <= 0 && styles.primaryMuted]}>
+                <Text style={styles.secondaryText}>
+                  {wallet.adsRemaining <= 0
+                    ? 'המכסה היומית של הפרסומות נגמרה'
+                    : `צפו בפרסומת · ${placeholderAdSeconds} שניות · +${rewardedAdCoins} מטבעות`}
+                </Text>
               </Pressable>
 
               <Pressable

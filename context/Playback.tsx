@@ -180,8 +180,8 @@ export function PlaybackProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const getProgress = useCallback(
-    (seriesId: string) => entries.find((item) => item.seriesId === seriesId),
-    [entries],
+    (seriesId: string) => entriesRef.current.find((item) => item.seriesId === seriesId),
+    [],
   );
 
   const isSaved = useCallback((seriesId: string) => saved.includes(seriesId), [saved]);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
 import { clearQuaterniusHair } from '@/components/avatar/loadHair';
+import { hairFit } from '@/components/avatar/applyLook';
 import type { AvatarLook } from '@/lib/avatar';
 
 function mat(color: string, extra?: THREE.MeshStandardMaterialParameters) {
@@ -160,6 +161,19 @@ function attachFaceGlasses(root: THREE.Object3D, look: AvatarLook) {
   head.add(group);
 }
 
+function scaleAroundCenter(node: THREE.Object3D, x: number, y: number, z: number) {
+  if (!node.userData.hairCenter) {
+    const box = new THREE.Box3().setFromObject(node);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    node.parent?.worldToLocal(center);
+    node.userData.hairCenter = center;
+  }
+  const center = node.userData.hairCenter as THREE.Vector3;
+  node.scale.set(x, y, z);
+  node.position.set(center.x * (1 - x), center.y * (1 - y), center.z * (1 - z));
+}
+
 export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, _onHairReady?: () => void) {
   clearStrayOverlays(root);
   root.userData.nudeSkinMat = null;
@@ -171,7 +185,12 @@ export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, _onHairR
     const name = node.name;
     if (name === 'Wolf3D_Hair' || (name.startsWith('Wolf3D_') && name.includes('Hair'))) {
       node.visible = useBuiltInHair;
-      if (useBuiltInHair) node.scale.set(1, 1, 1);
+      const nested = Boolean(node.parent && /Hair/i.test(node.parent.name));
+      const fit = nested ? 1 : hairFit(look);
+      if (!useBuiltInHair || nested) {
+        node.scale.set(1, 1, 1);
+        if (!nested) node.position.set(0, 0, 0);
+      } else scaleAroundCenter(node, fit, fit, fit);
     }
     if (
       name === 'Wolf3D_Outfit_Top' ||
@@ -182,7 +201,6 @@ export function attachHumanGear(root: THREE.Object3D, look: AvatarLook, _onHairR
       node.visible = true;
     }
   });
-
   attachFaceGlasses(root, look);
   root.userData.pendingHair = null;
 }

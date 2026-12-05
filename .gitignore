@@ -42,9 +42,10 @@ server/.data
 /ios
 /android
 
-# local avatar debug captures
+# local avatar debug captures and browser profiles from manual checks
 /debug-*.jpg
 /face-*.png
+.tmp-check/
 .vercel
 site/preview
 .env*

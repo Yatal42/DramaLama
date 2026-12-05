@@ -2,7 +2,9 @@
 
 ## 1. Summary
 
-DramaLama is a mobile app for vertical, short-episode drama series (1–3 minutes per episode, 20–100 episodes per series). Viewers swipe through episodes full-screen, the first episodes of every series are free, and the rest unlock with coins, a VIP subscription, or rewarded ads. Watching is the content. The companion is her closest friend: she talks to the figure she shaped. That friendship is later (section 6.13), and it is not sold. Skins are a later economy (section 6.12). Coins stay the currency that opens a locked episode.
+DramaLama is a game-like retention product. The content is vertical, short-episode drama (1–3 minutes per episode, 20–100 episodes per series). Viewers swipe through episodes full-screen. Revenue comes from people staying in the app and watching ads, and from a VIP subscription where that purchase exists. The companion is a primary pillar, not a side widget: one friend she shapes and talks to, and a reason to come back after a series ends (section 6.13). The chat is never sold.
+
+Coins are the currency that opens a locked episode, and a viewer can earn them inside the app. Paid coins and bonus coins both pay the 10-coin price. Paid coins are spent first. Bonus coins come from the welcome gift, the first comment on a series, check-in, missions, finishing an episode, and a rewarded ad, and the ad grants are capped per day (section 6.3). In the current catalog the first episode of each series is free. Each later episode costs 10 coins or a VIP subscription. The current amounts, the daily ad cap, and the bonus expiry length are in `lib/rewards.ts`. אחראית גיימיפיקציה sets those numbers. Cosmetic looks are not for sale in the app (section 6.12).
 
 Launch market is international, English-first. We produce our own vertical micro-dramas in-house with an AI production pipeline (reference-based video models such as Kling, Veo 3.1, and Seedance 2.0). The production pipeline is owned by Daniel and Ella, not by the app team. The launch catalog is about 20 series (Daniel's estimate from the team meeting on 2026-11-10, and it could be fewer).
 
@@ -27,19 +29,21 @@ Launch market is international, English-first. We produce our own vertical micro
 | DramaBox | Large catalog, frequent new releases | Generic discovery, coin-heavy monetization |
 | ShortMax and similar apps | Fast-follower catalogs and aggressive promotions | Similar experience across apps, weak community and support |
 
-The personalization, community, companion, and skin-economy gaps above stay Post-MVP. The advantage at launch is in-house AI production and the drop-off data loop.
+The companion and earnable coins are in the app. Personalization as the discovery system, a moderated community, and a skin shop are not. The advantage at launch is still in-house AI production, the drop-off data loop, and time spent with the companion and the ads.
 
 ### How DramaLama is different
 
 - **In-house AI production:** our own vertical micro-dramas, made quickly and at low cost, without a licensed catalog.
 - **A data loop:** drop-off data decides which series continue.
+- **One companion, her closest friend:** she shapes the figure and talks to it. She can vent, ask for advice, and consult. Suggesting a series is something that friend can do. It is not a help desk and it is not sold (section 6.13).
+- **Coins a viewer can earn:** welcome coins, comment coins, check-in, missions, and a capped rewarded ad all add bonus coins (section 6.3). After those coins are spent, the next locked episode needs more bonus coins or VIP.
+- **A reason to open the app again:** the companion stays, and Profile has a daily check-in and three daily missions. The reward is bonus coins (section 6.3).
 
-**Post-MVP** (kept from the earlier product direction):
+**Not shipped** (kept from the earlier product direction):
 
-- **Personalized discovery:** a taste profile drives Home, search, and recommendations from the first session.
-- **One companion, her closest friend:** she talks to the figure she shaped. She can vent, ask for advice, and consult. Suggesting a series, or answering a support question, is something that friend can do. It is not the product. The chat is never sold (section 6.13).
-- **A skin economy:** cosmetic looks for that companion, owned by אחראית גיימיפיקציה. Points are earned by playing, and looks can also be bought with real money. Catalog, prices, and the shop are hers (section 6.12). The chat is never paywalled.
-- **Community around episodes:** comments on every episode turn cliffhangers into conversations.
+- **Personalized discovery as a launch system:** a taste quiz and a Recommended row exist in the app and grant nothing. Treating that profile as the discovery system is still later (section 6.10).
+- **A skin shop:** the Looks screen says cosmetics are not part of this version. The API can price and sell looks for points, and there is no shop screen and no real-money cosmetics (section 6.12). The chat is never paywalled.
+- **A moderated community:** the comment sheet is in the app, on this device, with sample comments. A server comment store and a moderation queue are not (section 6.11).
 
 ## 3. Goals and non-goals
 
@@ -47,7 +51,8 @@ The personalization, community, companion, and skin-economy gaps above stay Post
 
 - Make the first episode start within 2 seconds of opening a series or the For You feed.
 - Keep viewers watching through a series with auto-advance, cliffhanger paywalls, and resume-anywhere.
-- Monetize access through a hybrid model (coins, VIP, and rewarded ads) without blocking discovery. The revenue model relies on ads. Coins unlock episodes.
+- Monetize by keeping people in the app. The revenue model relies on ads, plus VIP where that subscription exists. Coins unlock episodes, and a viewer can earn coins without a purchase (section 6.3).
+- Give her one companion she can talk to and shape, so there is a friend to come back to. The chat is never sold (section 6.13).
 - Give the content team a self-serve admin to upload and publish in-house series, including provenance for each AI-generated asset, without engineering help.
 - Sync watch progress, saves, likes, and the wallet across devices.
 - Attribute installs and open the episode a paid campaign promoted (deferred deep links). Launch uses paid campaigns.
@@ -55,17 +60,16 @@ The personalization, community, companion, and skin-economy gaps above stay Post
 ### Goals (Post-MVP)
 
 - Personalize discovery: Home, search, and recommendations adapt to what each viewer likes.
-- Give her one companion she can talk to and shape, so there is a friend to come back to after a series ends. The saved figure is part of that friend. The chat is never sold (section 6.13).
-- Let אחראית גיימיפיקציה add the skin economy: earned points and real-money cosmetics for that companion. The chat stays free (section 6.12).
-- Give viewers a community around episodes through comments.
+- Let אחראית גיימיפיקציה add a skin shop. The chat stays free. That shop is not in the app, and the daily earn loop does not mint a separate points balance for it (section 6.12).
+- Store comments on the server and moderate them. The comment sheet and the silent coin grant are already in the app (sections 6.3 and 6.11).
 
 ### Non-goals (MVP)
 
 - User-generated content or creator uploads.
-- Episode comments and moderation.
-- The skin economy: points, check-in, missions, the shop, and real-money cosmetics (section 6.12). אחראית גיימיפיקציה owns that design. Prices and products are not set here.
+- A server comment store and a moderation queue. The on-device comment sheet is in the app (section 6.11).
+- A cosmetic shop and real-money looks (section 6.12). Daily check-in and missions are in the app. Their reward is bonus coins (section 6.3).
 - A cash-out or a blockchain.
-- The companion conversation and the saved figure (section 6.13). The prototype keeps both. They do not define the first release, and the shop does not gate them.
+- Paywalling the companion, or a second companion. The chat and the saved figure are in the app (section 6.13).
 - Taste quiz and personalization.
 - Server-side search. Client-side search is enough for about 20 series.
 - Licensing, territories, and license windows.
@@ -80,7 +84,7 @@ The personalization, community, companion, and skin-economy gaps above stay Post
 
 - **Primary:** 25–45, mostly women, mobile-only viewers who watch in short sessions (commute, breaks, before sleep) and enjoy romance, revenge, CEO, and werewolf tropes.
 - **Secondary:** binge viewers who finish a series in one or two sittings and are the main payers.
-- Both groups may respond to daily rewards and collectibles. That economy is Post-MVP and belongs to אחראית גיימיפיקציה (section 6.12). The companion addresses her directly. Talking to that companion is Post-MVP (section 6.13). The primary audience is women.
+- Both groups get the companion and a daily check-in in the app. Check-in grants bonus coins (section 6.3). A cosmetic shop is not in the app. The companion addresses her directly (section 6.13). The primary audience is women.
 
 ## 5. What exists today (prototype)
 
@@ -88,20 +92,23 @@ Built in Expo SDK 58 with Expo Router:
 
 - Home: rotating hero banner, Continue watching, Trending top 10, New & exclusive, genre grid. A Recommended for you row appears from the on-device taste profile. That row is Post-MVP for launch (section 6.10).
 - For You: vertical swipe feed autoplaying episode 1 of each series, with a mute toggle and English captions.
-- Player: full-screen vertical episode feed, auto-advance, playback speed, episode picker sheet, like / save / share / comment rail. The Episodes button opens the picker sheet in both the player and For You. Locked episodes show a lock icon and open a paywall sheet with coins, a local VIP demo, or a simulated rewarded ad, then an "unlocked" confirmation. The charge stays on the device.
-- Series page: stats, tags, expandable synopsis, numbered episode grid with watched, current, and locked states.
+- Player: full-screen vertical episode feed, auto-advance, playback speed, episode picker sheet, like / save / share / comment rail. The Episodes button opens the picker sheet in both the player and For You. A locked episode shows a lock and a paywall: 10 coins, VIP plans, or a 25-second ad placeholder that cannot be skipped and adds bonus coins. Likes and shares do not grant coins. Saving a series and watch progress are the return path in Library.
+- Series page: stats, tags, expandable synopsis, numbered episode grid with watched, current, and locked states. The line under the title says how many episodes are free, then 10 coins.
 - Library tab: Continue watching with progress, and My list (saved series).
-- Profile tab: customer ID with copy, coin balance, VIP status, and entry points to the store, account, settings, support, and the companion. Check-in, missions, points, and a skin shelf exist in the prototype and are not the profile for the first release (section 6.12).
-- Account screens on the device: edit name, email, and avatar; link Apple, Google, or email as a local stand-in; settings for auto-unlock, notifications, captions, the mature filter, personalization, language, restore, privacy, sign out, and delete account. An age gate asks viewers to confirm they are 13 or older. None of this talks to Apple, Google, or a server yet.
-- Store screen: coin packs and VIP plans with sample prices. No real purchases yet. It does not sell cosmetics.
-- Welcome gift: a new guest receives 50 coins on first open, with a short message and a wallet entry. Whether the launched product keeps this gift, and only for organic installs, is still open (section 6.3).
-- Episode comments: comment sheet over the playing video, with a profanity filter. Comments are sample data. A points grant for commenting is not part of this release.
-- Companion: one screen with the figure she shaped and a chat she can keep. A floating button on Home, Library, and Profile opens it. From that screen she reshapes the figure. The name defaults to Lama and can be changed. With no API URL, or when the server reply fails, a local fallback answers so the screen works offline. A series suggestion appears in the chat only when she asks. The looks route is a placeholder, not a shop.
-- Data: hardcoded catalog and comments, placeholder posters and video. With no API URL, progress, saves, likes, coins, and the companion stay on the device. With an API URL, the server ledger holds coins. Points and owned skins are not part of this release.
+- Profile tab: customer ID with copy, coin balance, VIP status, the companion ("Your friend"), and a card titled "Earn coins". That card is daily check-in and three missions. They grant bonus coins. There is no 0/10 counter. Looks is a row that says "Not in this version".
+- Account screens: edit name, email, and avatar color; link Apple, Google, or email; settings for auto-unlock, notifications, captions, the mature filter, personalization, language, restore, privacy, sign out, and delete account. An age gate asks viewers to confirm they are 13 or older before the welcome gift. With an API URL, profile fields and those settings sync. Store billing does not.
+- Store screen: coin packs and VIP plans with sample prices. With no API, a demo purchase grants coins or VIP on the device. With an API, the button does not grant them until a store receipt arrives. It does not sell cosmetics.
+- Welcome gift, episode price, comment coins, and the ad placeholder: section 6.3. The welcome popup is Hebrew. The rest of the UI is English and left-to-right.
+- Episode comments: a sheet over the playing video, top and newest, reply one level, report, block, and a profanity filter. Seed comments plus the viewer's own comments stay on the device. Posting shows "Comment posted." It does not say that coins were added (section 6.3).
+- Companion: section 6.13. A floating button on Home, Library, and Profile opens it. It does not sit on For You or on the full-screen player. The Looks route is a placeholder, not a shop.
+- Onboarding: age gate, then the welcome popup for a new viewer, then For You. There is no sound design, no leaderboard, no mini-game, no gift to another viewer, and no mood or care meter on the companion. A success haptic plays only with the check-in and mission toasts.
+- Data: with no API URL, progress, saves, likes, paid coins, bonus coins, the companion, and the figure stay on the device. With an API URL, the server ledger holds paid coins, bonus coins, unlocks, check-ins, missions, and the welcome and comment grants. The chat transcript stays on the device. There is no points balance.
 
-The UI is English and left-to-right. Client-side search and categories (section 6.7) are in place.
+The earn loop grants bonus coins (section 6.3). Paid coins are spent first. Bonus coins expire. There is no points balance. The amounts אחראית גיימיפיקציה will set are in `lib/rewards.ts`.
 
-**Gap to MVP:** there is no backend, real Sign in with Apple or Google, server sync of progress and the wallet, RevenueCat purchases, AppLovin ads, install attribution, admin, or push yet. The paywall, locks, coins, and VIP run on the device only. Search runs on the bundled catalog. Client-side search over the catalog from the API is enough for the launch catalog, so server-side search is Post-MVP. The taste quiz, personalization, comments, the companion (chat and the saved figure), and the skin economy exist as prototype UI and are Post-MVP. The skin economy does not define this gap.
+Client-side search and categories (section 6.7) are in place.
+
+**Still not connected:** real Sign in with Apple or Google, RevenueCat purchases, an ad network (the 25-second countdown is a placeholder), install attribution, admin, and push. Search runs on the bundled catalog. Client-side search over the catalog from the API is enough for the launch catalog, so server-side search is later. The taste quiz grants nothing. The skin shop is not a screen.
 
 ## 6. Scope
 
@@ -114,7 +121,7 @@ Content is produced in-house. The production pipeline is owned by Daniel and Ell
 ### 6.1 Catalog and backend (MVP)
 
 - Series, seasons (optional), episodes, genres, tags, badges, and rankings served from an API instead of `data/catalog.ts`.
-- Each series has: title, synopsis, poster (2:3), banner (16:9 or 4:5), genre, tags, rating, total episodes, free episode count, and per-episode coin price.
+- Each series has: title, synopsis, poster (2:3), banner (16:9 or 4:5), genre, tags, rating, total episodes, and a free episode count. Every locked episode costs 10 coins (section 6.3). The server does not read a per-series price when it charges.
 - Episodes stream as HLS with multiple bitrates, through Mux, with signed, expiring URLs.
 - Home rows are configured from the admin: hero, trending, new, genre rows, and editorial collections.
 - Asset provenance is stored for each generated asset (section 6.5).
@@ -128,16 +135,20 @@ Content is produced in-house. The production pipeline is owned by Daniel and Ell
 
 ### 6.3 Monetization (MVP)
 
-- **Free episodes:** the first N episodes of each series are free (default 5–10, set per series).
-- **Coins:** this is the currency the viewer pays the app to watch an episode. A locked episode does not play until that payment is made. The payment unlocks that episode for the viewer. Coin packs are sold as consumable in-app purchases. Bonus coins in the MVP come from the first purchase. Other promotions are TBD. Points are not a way to pay for an episode. Points are not in this release (section 6.12).
-- **Welcome coins (open, not decided):** new viewers who did not arrive from an ad would get a small coin grant on first open, enough to unlock a few episodes beyond the free ones. Whether to do this is open.
-- **VIP subscription:** weekly, monthly, and yearly auto-renewing subscriptions that unlock all episodes and remove ads.
-- **Rewarded ads (MVP):** watch an ad to unlock one episode. There is no daily cap. The UA owner will set one later, if one is needed. Mediation is AppLovin MAX. The revenue model relies on ads.
-- **Paywall moment:** when auto-advance reaches a locked episode, a bottom sheet offers unlock with coins, start VIP, or watch an ad. Locked tiles show a lock icon in the episode grid.
-- **Auto-unlock setting:** optionally spend coins automatically on the next locked episode.
-- All digital purchases go through Apple App Store and Google Play billing, via RevenueCat. Receipts are validated server-side, and entitlements are granted by the server.
-- Restore purchases on both platforms.
-- The wallet shows coin balance, VIP status, and transaction history (purchases and unlocks).
+- **Free episodes:** the first N episodes of each series are free, set per series. In the current catalog N is 1. The database default, if a series does not set it, is 5.
+- **Coins:** this is the currency that opens a locked episode. The episode does not play until it is unlocked. One unlock is permanent for that episode on the account. Two balances pay the same price. Paid coins come from coin packs. Bonus coins come from the welcome gift, the first comment on a series, check-in, missions, finishing an episode, and rewarded ads. Coin packs are sold as consumable in-app purchases. The live store is not connected: with an API, the paywall says the receipt has to reach the server before coins or VIP change. There is no points balance in this economy.
+- **Price:** every locked episode costs 10 coins. The paywall, the lock card, and the server deduction all use 10. An unlock spends paid coins first, and spends bonus coins when paid coins are short. In the current catalog the first episode of each series is free (`freeEpisodeCount` is 1 on each series). The database default for a series that does not set a free count is 5. The price does not vary by series.
+- **Bonus expiry:** bonus coins expire. The wallet shows the expiry. The current length is 30 days (`lib/rewards.ts`). ShortMax's terms say a bonus has an expiration date and point to the wallet. They do not publish the length. Welcome coins and comment coins are bonus coins and follow the same expiry.
+- **Welcome coins:** a new account receives 50 bonus coins once. The popup says `היי, ברוך הבא! זכית ב-50 מטבעות` and the button says `קדימה`. It is not limited to organic installs. Existing accounts are not gifted again: the server writes the grant only when the account is created, under one idempotency key, and a wallet already saved on the device without a welcome flag is treated as already welcomed. Dismissing the popup does not remove the coins. The wallet history line is "Welcome gift" on the server and "Welcome coins" on the device when there is no API.
+- **Comment coins:** the first time the viewer posts on a series (a comment or a reply), the app grants 5 bonus coins, once per series, for at most 10 series (50 coins). A repeat post on the same series grants nothing. The cap is internal. Nothing in the UI explains this grant. There is no 0/10 counter and no toast that says coins were added. The only toast is "Comment posted." The balance changes, and the wallet history can show a line titled "Comment". The Profile card titled "Earn coins" is the daily loop in section 6.12. It is not an explanation of this rule.
+- **After the earned coins run out:** the next locked episode still shows the 10-coin button, dimmed. The sheet says a rewarded ad adds bonus coins and a subscription opens every episode (`פרסומת מוסיפה מטבעות בונוס. מנוי פותח את כל הפרקים`). Coin packs stay on the sheet when the balance is short. They do not grant coins until a real receipt exists.
+- **VIP subscription:** weekly, monthly, and yearly plans on the paywall and in the store. While VIP is active, every episode plays and the ad is not required. Removing ads in a live ad network is the intent. The current ad is a countdown, so there is no ad to remove. The store charge is not connected.
+- **Rewarded ad:** a completed rewarded ad adds bonus coins and does not unlock the episode. The viewer spends coins, or uses VIP, to play it. A daily cap limits how many ad grants a viewer receives. At the cap, the ad action is unavailable until the next local day. The viewer taps `צפו בפרסומת · 25 שניות`. A countdown runs for 25 seconds. It cannot be skipped, and the sheet cannot be dismissed while it runs. At 0, bonus coins are added and the episode stays locked. The current grant is 10 coins, and the current cap is 5 ads per local day (`lib/rewards.ts`). There is no ad network and no ad-ops owner. The countdown is meant to be replaced later by a real rewarded ad. AppLovin MAX remains the planned mediation. It is not integrated.
+- **Paywall moment:** when auto-advance reaches a locked episode, or the viewer taps a locked episode, a bottom sheet offers 10 coins, VIP, or a rewarded ad. The ad adds bonus coins and does not unlock the episode. Locked tiles show a lock icon in the episode grid.
+- **Auto-unlock setting:** if it is on and the balance is at least 10, moving onto the next locked episode spends the coins without opening the sheet.
+- All digital purchases are planned through Apple App Store and Google Play billing, via RevenueCat. Receipts would be validated server-side, and entitlements granted by the server. That path is not live. A first completed coin-pack purchase on the server adds that product's first-purchase bonus. Sample packs in the app are 100, 300 (+30), 700 (+120), and 1,500 (+400) coins, and the device demo uses a 50-coin first-purchase bonus constant. Those pack numbers are sample prices, not a live catalog.
+- Restore purchases is on the settings screen. It cannot restore a store purchase until billing is connected.
+- **Wallet:** the wallet shows paid coins, bonus coins, the bonus expiry, VIP status, and history that includes pack purchases, welcome and comment grants, check-in, missions, ad grants, and unlocks.
 
 Coin packs and VIP are the cash shop for access. That shop is RevenueCat and is not connected yet. Cosmetic purchases are not this shop (section 6.12).
 
@@ -171,7 +182,7 @@ Basic push only.
 - Opt-in prompt only after the viewer has finished at least one episode.
 - An off switch in settings.
 
-**Post-MVP:** daily check-in reminders, and promotional campaigns sent from the admin with segmenting (all, payers, lapsed).
+**Post-MVP:** a check-in reminder push, and promotional campaigns sent from the admin with segmenting (all, payers, lapsed). The check-in itself is already on Profile (section 6.12). The settings screen has a notifications switch. No push is sent.
 
 ### 6.7 Search and categories (MVP: client-side)
 
@@ -207,109 +218,125 @@ Basic push only.
 - Prefetch the next episode, and lower bitrate on poor connections.
 - Playback uses Mux HLS and signed URLs (section 6.1).
 
-**Post-MVP:** a comment button with a count on the action rail (section 6.11).
+- The comment button with a count is on the action rail in For You and the player (section 6.11).
 
 ### 6.9 Profile tab (MVP)
 
 A fourth tab, after Home, For You, and Library.
 
-- **My wallet:** coin balance, VIP status and renewal date, and a transaction history (purchases and unlocks).
-- **Store:** coin packs and VIP plans, with first-purchase bonuses highlighted. The store does not sell cosmetics.
+- **My wallet:** paid coins, bonus coins, bonus expiry, VIP status and renewal date, and coin history (section 6.3).
+- **Store:** coin packs and VIP plans. The store does not sell cosmetics. First-purchase bonus copy appears on the paywall when the device has not recorded a purchase.
 - **Customer ID:** a short, human-readable ID shown in the profile with a copy button, used when a viewer contacts support.
-- **Edit details:** name, email, avatar photo, and linked sign-in methods (Apple, Google, and email). Guests see a prompt to create an account.
+- **Your friend:** the companion, with the saved colors and the name, and a second row that opens the same screen (section 6.13).
+- **Daily loop:** a card titled "Earn coins" with check-in and three missions. The rewards are bonus coins (section 6.3).
+- **Edit details:** name, email, avatar color, and linked sign-in methods (Apple, Google, and email). Guests see a prompt to create an account. The account photo is a color and a letter, not a camera photo.
 - **Settings:** auto-unlock with coins, notifications (including the off switch), English captions, language, mature-content filter, privacy and data consent, restore purchases, sign out, and delete account.
-- **Support:** FAQ, terms, and privacy policy.
+- **Support:** FAQ, terms, and privacy policy. The FAQ says coins come from the welcome gift and coin packs. It does not mention the comment grant.
+- **Looks:** opens a screen that says cosmetic looks are not part of this version, and sends her back to the companion.
+- **My preferences:** the taste quiz is on this screen today. Finishing it grants no coins and no points (section 6.10).
 
-**Post-MVP:**
-
-- **Companion:** Profile opens the same companion (section 6.13). She can ask about a billing or playback problem in that chat. The customer ID is attached when a case is handed to a human. FAQ, terms, and the privacy policy stay on Support.
-- **Skins and rewards:** the shop, points, check-in, and missions (section 6.12).
-- **My preferences:** the taste quiz (section 6.10) with editable answers: favorite genres and tropes, disliked themes, preferred episode length, and watch times.
+She can ask the companion about a billing or playback problem. The local fallback will quote her coin balance. It does not open a support case. FAQ, terms, and the privacy policy stay on Support.
 
 ### 6.10 Personalization and data (Post-MVP)
 
 - **Taste profile:** built per viewer from the taste quiz, likes, saves, completed series, drop-off points, searches, and the tags of watched series. It updates continuously as the viewer watches.
-- **Taste quiz:** a short, skippable quiz (about 5 questions, with posters and tropes to pick from). It is offered after the first episode and available any time from Profile. A points grant, if she adds one, belongs to section 6.12 and is not set here.
+- **Taste quiz:** a short, skippable quiz (about 5 questions, with posters and tropes to pick from). It is offered after the first episode finishes and is available any time from Profile. The quiz in the app grants no coins and no points.
 - **Home:** a "Recommended for you" row based on the taste profile, and other rows reordered by relevance. New viewers without history get trending content until there is enough signal.
 - **Search:** text match stays the main ranking signal, with a taste boost that lifts series matching the viewer's profile. The empty state adds "Because you liked ..." suggestions. Tag chips themselves are MVP and run on the device (section 6.7).
 - **Data collection:** quiz events and the taste profile are Post-MVP. Viewing events, including `episode_drop`, are collected in the MVP for the production loop (section 10). Feeding those events into a taste profile is Post-MVP. Collection follows the consent rules in section 11.
 
-### 6.11 Episode comments (Post-MVP)
+### 6.11 Episode comments
+
+The comment sheet is in the app. Comments are not stored on the server.
+
+**In the app**
 
 - A comment button with a count in the right-side action rail in both For You and the player.
-- Opens a bottom sheet over the playing video: comment list (top and newest), a composer, like, reply (one level), and report.
-- Comments belong to an episode, and the series page shows the total count.
-- Requires an account or a guest display name. A profanity filter runs before posting.
-- Viewers can block another user, and then no longer see that user's comments.
-- Moderation in the admin: report queue, hide or delete comments, and mute or ban users.
+- A bottom sheet over the playing video: comment list (top and newest), a composer, like, reply (one level), report, and block.
+- Seed comments ship with the episode. The viewer's own comments stay on the device. The series page can show a total that includes those.
+- A guest display name is enough. A profanity filter runs before posting. A blocked word shows "Please keep it friendly. This comment contains blocked words."
+- A successful post shows "Comment posted." The first post on a series can add 5 coins with no extra message (section 6.3). Liking a comment does not grant coins or points.
 
-### 6.12 Gamification and the skin economy (Post-MVP)
+**Not shipped**
 
-Not in the first release. This is a handoff, not the design.
+- Comments stored on the server, and a count that is the same on every device.
+- Moderation in the admin: a report queue, hide or delete, and mute or ban. Report and block in the app only hide that comment or that author on this device. The report alert says a team reviews reports within 24 hours. No queue exists.
 
-אחראית גיימיפיקציה owns skins, the shop, points, real-money cosmetics, and the rest of gamification, including check-in and missions. She decides the catalog, ownership, equipping, what is earned, and what is sold.
+### 6.12 Gamification and the skin economy
 
-- Points are earned by playing. They do not unlock an episode.
-- Cosmetic looks can also be bought with real money. How earned points and real-money purchases sit together is hers. Prices and products are not set here.
-- Friendship and the chat are never paywalled. Coins stay the currency for a locked episode (section 6.3).
-- The figure she shapes is the companion (section 6.13), not this shop.
+Coins that open an episode are section 6.3. This section is the daily return and looks. The daily loop grants bonus coins, and those coins open episodes. The chat is never paywalled. There is no points balance in that loop.
 
-### 6.13 Companion (Post-MVP)
+**In the app**
 
-The companion is one friend. She shapes the figure and talks to it. Suggesting a series, or helping with a charge, can happen inside that friendship. Neither one is the job.
+Profile shows a card titled "Earn coins". The button and the missions on that card grant bonus coins. אחראית גיימיפיקציה sets the amounts in `lib/rewards.ts`. The current amounts are below.
 
-This section is Post-MVP. It does not wait on the skin shop (section 6.12). The prototype already keeps the chat and the saved figure. The looks route is only a placeholder.
+- **Check-in:** once per local calendar day. The button says `Check in · +10 coins`, then `Checked in today`. The grant is 10 bonus coins. If the streak day is a multiple of 7, it adds 50 bonus coins on top (60 that day). The streak is 1 on the first day, and it continues only when yesterday was also a check-in. Otherwise it starts again at 1. If the last check-in was before yesterday, the profile treats the streak as 0 until the next check-in. A toast and a success haptic show `Streak day N · +coins`, or `Week complete · day N · +coins` on a bonus day.
+- **Missions:** three goals, reset by the local day, claimed by hand. Each claim shows a toast `Claimed · title · +coins` and the same haptic. The goals are "Show up today" (check in, 15 bonus coins), "Drop a comment" (one comment today, 15 bonus coins), and "Sample 2 series today" (watch progress on two series today, 20 bonus coins). Claiming does not check the goal on the server. The server grants the bonus coins for a known mission id, once per day.
+- **Finish an episode:** 8 bonus coins, once per episode, with no toast. The wallet history shows the line.
+- Like and share do not grant coins. The first post on a series still grants the comment coins in section 6.3.
+
+Points and the streak are stored on the device, and on the server ledger and check-in table when the API is on.
+
+**Not shipped**
+
+אחראית גיימיפיקציה still owns a cosmetic shop, real-money looks, and the coin amounts for check-in, missions, finishing an episode, and the rewarded ad. The Looks screen tells the viewer that cosmetics are not part of this version and that nothing there is for sale. She can still shape the figure in the creator (section 6.13). That creator is not a purchase. The daily loop does not mint points for a future shop.
+
+The API has a look catalog priced in points (10 to 35 per look), and routes to buy, equip, and unequip. No screen calls buy or equip. Those point prices are leftover from the retired points balance. Owned looks, if any exist on the account, can be applied to the figure when the inventory loads. There is no real-money cosmetic product. The store rejects a points product from the billing webhook.
+
+There is no streak badge on Profile beyond the toast, no leaderboard, no mini-game, and no gift sent to another viewer.
+
+### 6.13 Companion
+
+The companion is a primary pillar. She is one friend. The viewer shapes the figure and talks to it. Suggesting a series can happen inside that friendship. It is not the job, and it is not sold. This does not wait on a skin shop (section 6.12). The Looks route is a placeholder.
 
 **Who it is**
 
 - Her closest friend in the app. She can talk, vent, ask for advice, and consult.
-- The voice speaks to her directly, warm and plain. The primary audience is women (section 4). The companion is not a widget, a narrator, or a help desk.
-- One stable personality. The default name is Lama. She can rename it. The name and the figure stay together.
-- It remembers her: her name, the name she gave it, the look, and what she has told it that a friend would keep. Memory is that short record plus the conversation. It is not a copy of the wallet.
-- Boundaries. It stays a friend. It does not sexualize the relationship, does not give medical, legal, or financial orders, and refuses requests to harm someone. If she is in crisis it points her to emergency help and stays with her. It never spends coins or changes a setting unless she confirms that action in the app. It does not pretend to be a human agent. The chat is never paywalled.
+- The voice speaks to her directly, warm and plain. The primary audience is women (section 4). The companion is not a widget, a narrator, or a help desk. There is no mood, hunger, or care meter. The reason to return is the same friend, the figure, and the thread.
+- One stable personality. The default name is Lama. She can rename it, up to 18 characters. The name and the figure stay together. Changing the look does not start a new companion and does not wipe the chat.
+- It remembers her on the device: her name, the name she gave it, a short description of the look, and the conversation (the last 80 messages). Memory is not a copy of the wallet. The server does not store the transcript.
+- Boundaries. It stays a friend. It does not sexualize the relationship, does not give medical, legal, or financial orders, and refuses requests to harm someone. If she is in crisis, the reply points her to local emergency help, and the local fallback also names 988. It never spends coins or changes a setting. It does not pretend to be a human agent. The chat is never paywalled.
 
 **Talking**
 
-- The chat continues across visits. History is kept.
-- She can talk about her day, a decision, or a feeling. The companion answers as that friend.
-- If she asks what to watch, or the talk turns to shows, it can suggest 1–3 series from the catalog, as cards she can open. That is a side behavior.
-- If she asks about coins, a locked episode, or playback, it can look at her wallet and purchase history. When it cannot fix the problem, it hands the conversation to a human with the customer ID and the transcript, and tells her what to expect. FAQ, terms, and the privacy policy stay on Support.
+- The chat continues across visits. History is kept on the device.
+- Quick replies on the screen: "How are you?", "I need to vent", "Can I ask your advice?", "What should I watch?".
+- The empty thread opens with a greeting that uses her name when she has one, and says the companion is a friend, not a menu. It does not open with a series recommendation.
+- If she asks what to watch, the reply can include 1–3 series as cards she can open. The local fallback only does that when she asks. The server model is told to do the same, and only from the catalog.
+- If she asks about coins, a lock, or a charge, the local fallback tells her the coin balance and whether VIP is on, and says it will not spend the coins. A human handoff is not built. The fallback can say it will pass the customer ID to a person. Nothing is filed. FAQ, terms, and the privacy policy stay on Support.
+- While a reply is in flight, the figure on the companion screen is marked as talking, and the header says "typing...".
 
 **How it is built**
 
-- The app is the chat. It sends the recent messages and the short memory to `POST /companion/messages` on our API (the TypeScript API in ARCHITECTURE.md), with the same session as the rest of the app.
-- The API does not store the transcript. It calls an OpenAI-compatible LLM through a provider interface and returns the reply. The provider can be swapped. The key, base URL, and model stay on the server.
-- The model does not call purchases or unlocks. Those stay explicit actions in the app.
-- The device keeps the history. With no API URL, or when the reply call fails, a local fallback answers, so the screen works offline. The fallback is not the shipped voice.
-- What is sent to the model vendor is the conversation and the short memory. The wallet is included only when she asked about a purchase, a balance, or an unlock.
+- The app is the chat. It sends the recent messages, the short memory, and account facts (customer ID, coins, points, VIP, watched series) to `POST /companion/messages` when an API URL is set.
+- The API does not store the transcript. It calls an OpenAI-compatible LLM when `COMPANION_LLM_API_KEY`, `COMPANION_LLM_BASE_URL`, and `COMPANION_LLM_MODEL` are set, and returns the reply. The key stays on the server. If those are missing, or the call fails, a local fallback answers, so the screen works offline. The fallback is not the shipped voice.
+- The model does not call purchases or unlocks.
 
 **The figure**
 
-A character creator, in the spirit of The Sims, for this one companion:
+A character creator, in the spirit of The Sims, for this one companion. The look is saved on the device only. It is not written to the account.
 
 - Name.
-- Body: gender presentation, height, shoulders, waist, hips.
-- Face: shape, brows, nose, eyes, eye color, lips.
+- Body: gender presentation, and sliders for height, shoulders, waist, and hips. The look model also stores muscle, body fat, neck, and head size.
+- Face: shape, brows, nose, eyes, eye color, lips, and a smile control.
 - Skin tone, hair style, hair color.
-- Outfit color and glasses.
+- Outfit (tee, hoodie, dress, jacket, formal), outfit color, and glasses or sunglasses.
 
-The look is saved on the device, and on the account when the API is on. The same look is the figure beside the chat, the floating button, and the friend on Profile. Buying a cosmetic is not part of saving this look (section 6.12).
+The 3D figure beside the chat uses the saved look. The floating button is a small face in the saved skin, hair, and eye color. Profile shows swatches for skin, hair, and outfit, plus the hair style and accessory.
 
-**One screen**
+**Where it appears**
 
-- The companion screen shows the figure she shaped and the chat.
-- From that screen she opens the creator.
-- A floating button on Home, Library, and Profile opens the same companion. It does not cover the full-screen player.
-- Changing the look does not start a new companion and does not wipe the chat.
+- The companion screen shows the figure she shaped and the chat. Shape opens the creator.
+- A floating button on Home, Library, and Profile opens the same companion. It pulses. It is not on For You and it does not cover the full-screen player.
+- Profile has a "Your friend" card and a menu row with the same destination.
 - Chat, advice, and the friendship do not require a purchase.
 
 ## 7. Key flows
 
-1. **First open (MVP):** a guest account is created silently, then the app checks install attribution.
-   - **From an ad:** the app opens straight into the series and episode promoted in that ad (deferred deep link).
-   - **Organic:** For You autoplays.
-   - **Open:** welcome coins for organic installs (section 6.3). This flow does not grant them until that decision is made.
-   - **Post-MVP:** after the first episode, the viewer is offered the optional taste quiz (section 6.10).
+1. **First open:** a guest account is created silently. The age gate runs first. A new account then sees the welcome popup and receives 50 coins (section 6.3). That gift is not waiting on an attribution decision, and it is not limited to organic installs.
+   - **From an ad (when attribution ships):** the app opens straight into the series and episode promoted in that ad (deferred deep link). Attribution is not connected yet.
+   - **Today:** after the welcome popup, the app opens For You.
+   - **Later:** after the first episode, the viewer can be offered the taste quiz (section 6.10). The quiz is already in the app and grants nothing.
 
 ```mermaid
 flowchart TD
@@ -318,14 +345,14 @@ flowchart TD
     attr -->|no| feed[For You]
 ```
 
-2. **Paywall (MVP):** free episodes end → paywall sheet → coins, VIP, or ad → playback continues with no extra taps.
-3. **Return visit (MVP):** push or app open → Continue watching → resumes at the saved second. Push is the basic set in section 6.6.
-4. **Upgrade account (MVP):** prompt after first purchase or on a second device → sign in with Apple, Google, or email → everything syncs.
+2. **Paywall:** free episodes end → paywall sheet → 10 coins or VIP → playback continues. The rewarded ad adds bonus coins, up to a daily cap, and does not unlock the episode (section 6.3).
+3. **Return visit:** open the app → the companion is on Home, Library, and Profile → Continue watching resumes at the saved second. Push reminders are specified in section 6.6 and are not sent yet. Check-in is a manual button on Profile.
+4. **Upgrade account (MVP):** prompt after first purchase or on a second device → sign in with Apple, Google, or email → everything syncs. Store sign-in is not connected yet. With an API, linking an account is the path that keeps the guest wallet.
 5. **Publish (MVP):** content editor uploads a series, records asset provenance, transcoding runs, the release is scheduled, and the series goes live.
-6. **Taste quiz (Post-MVP):** prompt after the first episode, or Profile → My preferences → pick genres, tropes, and posters → Home and search update. A points grant, if any, is section 6.12.
-7. **Skin economy (Post-MVP):** owned by אחראית גיימיפיקציה (section 6.12). Earned points and real-money cosmetics. Not in the first release. The chat is never paywalled.
-8. **Comment (Post-MVP):** comment button in For You or the player → sheet opens over the playing video → post, like, or reply. A points grant, if any, is section 6.12.
-9. **Companion (Post-MVP):** tap the companion → the figure she shaped is there, with the chat → she talks, or opens the creator. If she asks what to watch, cards appear in the chat. If she asks about a charge or a lock and it cannot be fixed, the chat is handed to a human with the customer ID. A skin purchase is not part of this flow.
+6. **Taste quiz:** prompt after the first finished episode, or Profile → My preferences. It grants no coins.
+7. **Daily loop:** Profile → the card titled "Earn coins" → check in, or claim a mission. The grant is bonus coins (section 6.3).
+8. **Comment:** comment button in For You or the player → sheet over the playing video → post. The toast says the comment was posted. The first post on a series can add 5 coins with no toast (section 6.3).
+10. **Skin shop (not shipped):** Looks says cosmetics are not in this version (section 6.12). The chat is never paywalled.
 
 ## 8. User stories and use cases
 
@@ -358,16 +385,16 @@ As a returning viewer, I want to continue a series from the exact second I stopp
 **US-04 · Unlock the next episode without leaving the story (MVP)**
 As a viewer who reached a locked episode, I want to unlock it from inside the player, so that the cliffhanger isn't interrupted.
 - The paywall sheet opens automatically when auto-advance reaches a locked episode.
-- It offers coins, VIP, and a rewarded ad.
-- After a successful unlock, playback starts without extra taps.
+- It offers 10 coins and VIP. The rewarded ad adds bonus coins, up to a daily cap, and does not unlock this episode.
+- After a successful unlock, playback starts.
 - If the payment fails or is cancelled, the sheet stays open with a clear message.
+- When the balance is under 10, the coin button is dimmed and the copy points to an ad or a subscription.
 
-**US-05 · Welcome coins for new organic viewers (Open)**
-As a new viewer who found the app on my own, I want a few free coins, so that I can try more episodes before paying.
-
-This story is not decided. If it is accepted, the criteria below apply.
-- Granted once per account on first open, only for installs not attributed to an ad.
-- A short message explains the gift and the new balance.
+**US-05 · Welcome coins for a new viewer**
+As a new viewer, I want a few free coins, so that I can open more than the free episode before I pay or watch an ad.
+- Granted once, when the account is created. Returning accounts are not gifted again. The gift is not limited to organic installs.
+- A popup says `היי, ברוך הבא! זכית ב-50 מטבעות`. Dismissing it keeps the 50 coins.
+- 50 coins is five locked episodes at 10 coins each, after the free episode in the current catalog.
 
 **Profile (MVP, except where marked)**
 
@@ -379,11 +406,11 @@ As a viewer, I want to see my coins, VIP status, and history in one screen, so t
 **US-07 · Customer ID for support (MVP)**
 As a viewer with a problem, I want to copy my customer ID, so that support can find my account quickly.
 - The customer ID is visible in Profile with a copy button.
-- **Post-MVP:** the same ID is attached automatically when the companion escalates to a human.
+- **Not built:** the same ID is not attached to a human case. The companion does not escalate (section 6.13).
 
 **US-08 · Manage my account (MVP)**
 As a viewer, I want to update my details and settings, so that the app works the way I want.
-- I can edit name, email, and photo, and link Apple, Google, or email sign-in.
+- I can edit name, email, and the profile color, and link Apple, Google, or email sign-in.
 - Settings include auto-unlock, notifications (with an off switch), English captions, language, mature filter, data consent, restore purchases, sign out, and delete account.
 - Account deletion works fully inside the app.
 
@@ -393,7 +420,7 @@ As a viewer, I want to update my details and settings, so that the app works the
 As a viewer, I want to answer a short quiz about my taste, so that recommendations fit me from the start.
 - The quiz has about 5 questions and can be skipped.
 - It is offered after the first episode and available any time from Profile → My preferences.
-- Answers can be edited later. A points grant, if any, is section 6.12 and is not set here.
+- Answers can be edited later. Finishing the quiz grants no coins.
 
 **US-10 · Home recommends series I'll like (Post-MVP)**
 As a viewer, I want Home to show series that match my taste, so that I find my next binge quickly.
@@ -411,55 +438,62 @@ As a viewer, I want to filter by tags like "CEO" or "revenge", so that I find ex
 - Tag chips appear on search results and category pages (client-side, section 6.7).
 - Several tags can be selected together, and one action clears all filters.
 
-**Comments (Post-MVP)**
+**Comments**
+
+The sheet in US-13 is in the app, on this device. Server storage and moderation (US-14's queue, US-21) are not.
 
 **US-13 · Comment without stopping the episode (Post-MVP)**
 As a viewer, I want to comment on an episode while it plays, so that I can react to the cliffhanger in the moment.
 - The comment sheet opens over the playing video.
 - A new comment appears immediately after posting, and the count updates.
 - Comments with profanity are blocked with a clear message.
+- The first post on a series can add 5 coins. The app does not announce it (section 6.3).
 
 **US-14 · Report an offensive comment (Post-MVP)**
 As a viewer, I want to report an offensive comment, so that the community stays pleasant.
 - Every comment has a report action.
-- A reported comment is hidden for the reporter right away and enters the admin queue.
+- A reported comment is hidden for the reporter on this device. An admin queue is not built (section 6.11).
 - I can also block the author, so I no longer see any of their comments.
 
-**Gamification (Post-MVP)**
+**Gamification**
 
-Owned by אחראית גיימיפיקציה (section 6.12). Not in the first release. Amounts, missions, and products are hers.
+Check-in and missions are on Profile. The reward is bonus coins (section 6.3). The cosmetic shop is not a screen.
 
-**US-15 · Daily check-in (Post-MVP)**
+**US-15 · Daily check-in**
 As a returning viewer, I want a reason to open the app, so that coming back feels rewarded.
-- The reward, if it grants points, does not grant coins.
-- The streak and the amounts are not set here.
+- Profile has a check-in button, once per local day.
+- It grants bonus coins. The current amount is 10, plus 50 when the streak day is a multiple of 7 (`lib/rewards.ts`). אחראית גיימיפיקציה sets the amounts.
+- The streak continues only if yesterday was a check-in. Otherwise the next check-in starts at day 1.
+- A toast and a success haptic show the day and the grant.
 
-**US-16 · Missions (Post-MVP)**
+**US-16 · Missions**
 As a viewer, I want goals beyond pressing play, so that there is more to come back for.
-- The goals and the rewards are not set here.
+- Three daily missions: check in, post a comment, and watch two series today.
+- A finished goal can be claimed once that day. The toast names the mission and the grant.
+- Each claim grants bonus coins. The current amounts are 15, 15, and 20 (`lib/rewards.ts`). אחראית גיימיפיקציה sets them.
 
-**US-17 · A look for the companion (Post-MVP)**
+**US-17 · A look for the companion (not shipped as a shop)**
 As a viewer, I want cosmetic looks for the friend I shaped, so that I can change how they appear.
-- Looks can be earned with points and bought with real money. Catalog, ownership, and equipping are not set here.
-- The chat does not require a purchase. Shaping the figure is US-18.
+- Shaping the figure is free and is US-18. The Looks screen says nothing is for sale.
+- A shop is not in the app. The API has point prices and buy routes, and no screen uses them. Those prices are not the earn-loop currency (section 6.3).
+- The chat does not require a purchase.
 
-**Companion (Post-MVP)**
+**Companion**
 
-**US-18 · Talk to my companion (Post-MVP)**
+**US-18 · Talk to my companion**
 As a viewer, I want to talk to my companion the way I talk to a close friend, so that I can vent, ask for advice, or check in.
 - The companion screen shows the figure I shaped and the chat.
-- I can set the name, body, face, skin, hair, and outfit. The look is saved and shown beside the chat, on the floating button, and on Profile.
+- I can set the name, body, face, skin, hair, and outfit. The look is saved on this device and shown beside the chat, on the floating button, and on Profile. It is not saved on the account.
 - The conversation continues from the last visit.
 - The companion uses my name and remembers what I have told it.
 - I can talk without buying anything.
 - If I ask what to watch, I get 1–3 series as tappable cards. The chat does not open with a recommendation.
 
-**US-19 · Ask my companion when something is wrong (Post-MVP)**
+**US-19 · Ask my companion when something is wrong**
 As a viewer who already talks to my companion, I want to ask about a billing or playback problem, so that I do not have to start in a help desk.
-- When I ask, the companion can see my wallet and purchase history.
-- If it cannot solve the issue, it hands the chat to a human with my customer ID and the transcript.
-- I am notified when a human replies.
-- It does not spend coins unless I confirm.
+- The reply call is sent with my coin balance, points, VIP flag, and customer ID.
+- The local fallback can quote the coin balance and will not spend coins.
+- It does not open a support case, and I am not notified of a human reply. That handoff is not built.
 - Support still holds FAQ, terms, and the privacy policy.
 
 **Admin**
@@ -495,7 +529,7 @@ Main flow:
 4. The `install_attributed` event is sent with the campaign and episode.
 
 Alternate flows:
-- **2a. No attribution found:** the app treats the install as organic and opens For You. Welcome coins (US-05) are an open decision and are not part of this flow until that decision is made.
+- **2a. No attribution found, or attribution is not connected:** the app opens For You. A new account still receives the welcome coins (US-05) before that, whether or not an ad was involved.
 - **3a. Target episode is unavailable in the viewer's territory (Post-MVP):** the app opens the series page, or For You if the series is unavailable. Territory limits apply only if licensing returns (section 6.5).
 - **3b. Target episode is locked:** the paywall sheet opens on top of the episode.
 
@@ -514,19 +548,19 @@ Postconditions: the viewer is watching the promoted content, and the install is 
 | Related | US-04, section 6.3 |
 
 Main flow:
-1. The paywall sheet opens with the episode price, the viewer's coin balance, VIP plans, and a rewarded ad option.
+1. The paywall sheet opens with the price of 10 coins, the viewer's coin balance, VIP plans, and the 25-second ad placeholder.
 2. The viewer chooses to unlock with coins.
-3. The server checks the balance, deducts the coins, and grants the entitlement.
-4. The sheet shows an "unlocked" confirmation and playback starts.
+3. The balance is checked and 10 coins are deducted. Paid coins are spent first, then bonus coins. That episode is unlocked.
+4. The screen shows "Unlocked" and playback starts.
 
 Alternate flows:
-- **2a. Not enough coins:** the sheet shows coin packs. After a successful purchase, the flow continues at step 3.
-- **2b. VIP:** the viewer subscribes through the store. After validation, all episodes unlock and playback starts.
-- **2c. Rewarded ad:** the viewer watches an ad to the end, then the episode unlocks. There is no daily cap. The UA owner will set one later, if one is needed.
-- **2d. Auto-unlock is on:** steps 1–2 are skipped when the balance is enough.
-- **3a. Purchase fails or is cancelled:** the sheet stays open with a message, and nothing is charged.
+- **2a. Not enough coins:** the coin button is dimmed. The sheet shows sample coin packs. A pack does not add coins until a store receipt is applied. The viewer can still use the ad placeholder or VIP.
+- **2b. VIP:** the viewer chooses a weekly, monthly, or yearly plan. After a real subscription is active, all episodes unlock. The store charge is not connected, so the button does not grant VIP by itself when the API is on. With no API, the demo purchase grants VIP on the device.
+- **2c. Rewarded ad:** the viewer waits 25 seconds. The countdown cannot be skipped. A completed ad adds bonus coins and does not unlock the episode. A daily cap blocks further ad grants until the next local day. The current grant is 10 coins, and the current cap is 5 ads per local day (`lib/rewards.ts`). There is no ad network and no ad-ops owner.
+- **2d. Auto-unlock is on:** steps 1–2 are skipped when the balance is at least 10.
+- **3a. The unlock fails:** the sheet stays open with a message, and nothing is charged.
 
-Postconditions: the episode is unlocked on all the viewer's devices, and `unlock_coins`, `unlock_ad`, or `subscription_start` is sent.
+Postconditions: that episode is unlocked when coins or VIP pay for it. With an API, the entitlement is on the account. `unlock_coins` or `subscription_start` is the event to send for those paths. A rewarded ad adds bonus coins and does not unlock the episode.
 
 **UC-3 · Complete the taste quiz (Post-MVP)**
 
@@ -548,9 +582,9 @@ Alternate flows:
 - **1a. The viewer skips:** the app does not ask again in the same session, and the quiz stays available from Profile.
 - **2a. The viewer leaves halfway:** the answers given so far are saved.
 
-Postconditions: the taste profile is updated, and `quiz_complete` is sent. A points event, if the later economy grants one, is section 6.12.
+Postconditions: the taste profile is updated. The quiz grants no coins. `quiz_complete` is the event to send.
 
-**UC-4 · Spend time with the companion (Post-MVP)**
+**UC-4 · Spend time with the companion**
 
 | Field | Details |
 | --- | --- |
@@ -569,15 +603,15 @@ Main flow:
 Alternate flows:
 - **2a. She opens the creator:** she changes the name, body, face, hair, or clothes. The figure updates beside the chat. The conversation stays.
 - **2b. She asks what to watch:** the companion suggests 1–3 series as cards. She can open one. The chat is still a conversation.
-- **2c. She asks about a locked episode or a charge:** the companion checks the wallet. If it cannot fix it, it hands the chat to a human with the customer ID and the transcript, and tells her a person will reply.
+- **2c. She asks about a locked episode or a charge:** the local fallback quotes the coin balance and will not spend coins. It may say a person will look. No case is created.
 - **2d. The request is unsafe:** the companion refuses, stays kind, and does not leave the friendship.
-- **3a. No API URL, or the reply call fails:** the reply comes from the local fallback and the history stays on the device.
+- **3a. No API URL, the model is not configured, or the reply call fails:** the reply comes from the local fallback and the history stays on the device.
 
-Postconditions: the conversation and the look are saved. `companion_open` and `companion_message` are sent. `support_escalation` is sent only when a human handoff happens.
+Postconditions: the conversation and the look are saved on the device. A human handoff event is not sent, because the handoff does not run.
 
-**UC-5 · Skin economy (Post-MVP)**
+**UC-5 · Skin shop (not shipped)**
 
-Not a launch flow. אחראית גיימיפיקציה owns check-in, missions, points, the catalog, and real-money cosmetics (section 6.12). This document does not set the steps, the prices, or the products. The chat is never part of the sale.
+Looks says cosmetics are not part of this version. Check-in and missions are US-15 and US-16, and they do not sell a look. The API can price a look in points. No screen buys one. Those prices are not the earn-loop currency (section 6.3). Real-money cosmetics are not in the app. The chat is never part of a sale.
 
 ## 9. Success metrics
 
@@ -600,7 +634,7 @@ Post-MVP metrics (kept, not launch targets):
 | --- | --- |
 | Taste quiz completion (of viewers offered it) | ≥ 40% |
 | Comments per 100 episode views | ≥ 1 |
-| Viewers with a 3+ day check-in streak (of weekly actives) | ≥ 20%. The streak rule is not set here (section 6.12). |
+| Viewers with a 3+ day check-in streak (of weekly actives) | ≥ 20%. The streak is consecutive local days, and it breaks if a day is missed (section 6.12). |
 | Companion sessions per daily active user | ≥ 0.3 |
 | Viewers who message the companion and return to the same chat within 7 days | ≥ 25% |
 
@@ -622,14 +656,14 @@ Attribution events are defined together with the UA owner, who decides which in-
 - Content protection: signed, expiring HLS URLs. DRM (FairPlay and Widevine) only if a future distribution partner requires it.
 - Performance: 60 fps scrolling in the feed, a capped number of active video players, and the first frame within 2 seconds at p75. Measure the cold-start and database latency of playback early; that request sits on this path (ARCHITECTURE.md).
 - Accessibility: Dynamic Type, screen reader labels on all controls, captions.
-- Localization-ready UI strings, LTR for launch, with RTL support kept for later.
+- Localization-ready UI strings. The welcome popup is Hebrew. The rest of the UI is English and left-to-right, with RTL support kept for later.
 - Privacy: GDPR and CCPA consent, a consent screen (Google UMP) for GDPR regions, App Tracking Transparency on iOS before any ad tracking, and an age gate of 13+ (or 17+ depending on content ratings). Install attribution respects App Tracking Transparency.
 
 **Post-MVP:**
 
 - Personalization data: viewers can see and reset their taste profile, and opt out of personalized recommendations in settings.
 - Comments: report, block, and moderation tools are required by App Store and Google Play rules for user-generated content. Reported comments are reviewed within 24 hours.
-- Companion: the conversation and a short memory stay on the device. The model sees that memory and the recent messages. The wallet is included only when she asked about a purchase, a balance, or an unlock. The provider is our API calling an LLM, and the key stays on the server. The companion never spends coins without an explicit confirmation. The chat is never paywalled.
+- Companion: the conversation stays on the device. Each reply to the API includes the recent messages, the short memory, and the account facts that were on the device (customer ID, coins, points, VIP, watched series), not only when she asked about a purchase. The provider is our API calling an LLM when the server key is set, and the key stays on the server. The companion never spends coins. The chat is never paywalled. A human handoff is not built.
 
 ## 12. Legal
 
@@ -660,19 +694,20 @@ Consent, the age gate, and rewarded ads are in M1, so the paywall can offer an a
 | M2 — operations | 3 / 4 / 6 | Minimal Next.js admin, upload pipeline, scheduling, AI asset provenance, basic push, AppsFlyer plus Meta and TikTok (attribution and deferred deep links). Includes waiting for content from production. |
 | Launch | 6 / 8 / 10 | Launch-ready. Nir (senior developer) reviews the code before launch. Catalog of about 20 series (could be fewer). English-first. Soft launch in 1–2 English-speaking countries, then expand (the original PRD default). Open: the UA owner and Daniel decide. A soft launch is a go-to-market choice set through App Store and Google Play country availability; it needs no territory code and is not related to licensing. The first-10-episodes proposal is open (section 6). |
 
-**Post-MVP** (not in the phases above):
+**Already in the app, ahead of this table.** The month estimates below are the 2026-11-11 plan and were not rebuilt. The companion, the 50-coin welcome gift, the 10-coin episode price, the silent comment-coin grant, the 25-second ad placeholder, daily check-in, and the three missions are in the app now (sections 6.3, 6.12, and 6.13). Real store billing, an ad network, push, and a cosmetic shop are not.
 
-- Episode comments and moderation.
-- The skin economy (section 6.12): points, check-in, missions, the shop, and real-money cosmetics. Owned by אחראית גיימיפיקציה. The chat is never paywalled. Prices and products are not set here.
-- Companion conversation and the saved figure (section 6.13). The prototype already has both. They are not blocked by the shop.
-- Taste quiz and personalization, including personalized search.
+**Still later** (not in the phases above):
+
+- A server comment store and moderation. The on-device comment sheet is already in the app.
+- A cosmetic shop and real-money looks (section 6.12). Check-in and missions are already in the app. Their reward is bonus coins.
+- Taste-profile discovery as the way Home is ordered. The quiz screen exists and grants nothing.
 - Server-side search.
 - Licensing, territories, and license windows.
 - Admin marketing push campaigns.
 
-Prerequisites that are not engineering tasks (company registration, bank account, developer accounts, paid-apps agreements, domain and website) are listed in ARCHITECTURE.md, Dependencies and prerequisites. Ad networks usually approve only live apps, so ad revenue can only be measured after launch.
+Prerequisites that are not engineering tasks (company registration, bank account, developer accounts, paid-apps agreements, domain and website) are listed in ARCHITECTURE.md, Dependencies and prerequisites. Ad networks usually approve only live apps, so ad revenue can only be measured after a real ad network replaces the 25-second placeholder. There is no ad-ops owner yet.
 
-Welcome coins for organic installs stay open. They are not in a phase until that decision is made.
+The welcome gift is in the app for every new account. It is not waiting on an organic-only decision.
 
 ## Appendix A. Glossary
 
@@ -681,14 +716,15 @@ Welcome coins for organic installs stay open. They are not in a phase until that
 | Series | A short drama made of 20–100 vertical episodes. |
 | Episode | A single 1–3 minute part of a series. |
 | Free episodes | The first episodes of a series that anyone can watch without paying. |
-| Locked episode | An episode that requires coins, VIP, or a rewarded ad to watch. |
+| Locked episode | An episode that requires 10 coins or VIP to watch. A rewarded ad fills bonus coins. It does not unlock the episode by itself. |
 | Unlock | Granting a viewer permanent access to a locked episode. |
 | Paywall | The bottom sheet that offers ways to unlock a locked episode. |
-| Coins | The hard currency for a locked episode. The episode does not play until the coins are paid, and that payment unlocks it. Bought in packs, or received as bonus coins. In the MVP, bonus coins come from the first purchase. Welcome coins are an open decision. Points do not pay for episodes. |
-| Points | Post-MVP. Earned by playing, for cosmetics. Looks can also be bought with real money. Not a way to unlock an episode. Catalog and prices are not set here (section 6.12). |
-| VIP | An auto-renewing subscription that unlocks all episodes and removes ads. |
-| Rewarded ad | A video ad the viewer chooses to watch in exchange for unlocking an episode. |
-| Welcome coins | Open, not decided. A one-time coin gift for new viewers who did not arrive from an ad. |
+| Paid coins | Coins from a pack. An unlock spends these first. Packs are not charged yet. |
+| Bonus coins | Earned coins. They pay the same 10-coin price after paid coins are short. They expire. Sources: welcome (50, once), first comment on a series (5, up to 10 series), check-in, missions, finishing an episode, and a capped rewarded ad. Current values in `lib/rewards.ts`, which אחראית גיימיפיקציה edits: check-in 10, plus 50 on every 7th streak day, missions 15 / 15 / 20, finish an episode 8, ad 10, daily ad cap 5, expiry 30 days. |
+| Points | Retired as a viewer balance on 2026-12-04. Check-in, missions, finishing an episode, and rewarded ads grant bonus coins. |
+| VIP | A weekly, monthly, or yearly subscription that unlocks all episodes while it is active. The live charge is not connected. |
+| Rewarded ad | A 25-second countdown the viewer cannot skip. It grants bonus coins, up to a daily cap, and does not unlock the episode. Current values: 10 coins, 5 ads per local day (`lib/rewards.ts`). A real ad network is not integrated. There is no ad-ops owner. |
+| Welcome coins | 50 bonus coins, once, when an account is created, with the popup `היי, ברוך הבא! זכית ב-50 מטבעות`. Existing accounts are not gifted again. Not limited to organic installs. |
 | Auto-advance | Playing the next episode automatically when the current one ends. |
 | Auto-unlock | A setting that spends coins on the next locked episode without asking. |
 | For You | The vertical swipe feed that autoplays the first episode of different series. |
@@ -697,16 +733,16 @@ Welcome coins for organic installs stay open. They are not in a phase until that
 | Collection | An editorial group of series, such as "Hot now". Rule-based or hand-picked. |
 | Taste profile | Post-MVP. What the app knows about a viewer's preferences, built from the quiz and their behavior. |
 | Taste quiz | Post-MVP. A short questionnaire about the viewer's preferences. |
-| Streak | Post-MVP. Consecutive days of a check-in, if אחראית גיימיפיקציה ships one (section 6.12). The rule is not set here. |
-| Daily check-in | Post-MVP. A return reward in the skin economy (section 6.12). Not in the first release. |
-| Mission | Post-MVP. A goal in that same economy. Not set here. |
-| Companion | Post-MVP. One friend in the app. She shapes the figure and talks to it. Suggesting a series or answering a support question is something the friend can do, not the product. The chat is never sold (section 6.13). |
-| Create-A-Lama | The character creator for that companion: name, body, face, skin, hair, and outfit. Part of section 6.13, not the shop. Saved on the device, and on the account when the API is on. |
-| Skin | Post-MVP. A cosmetic for that companion. Ownership and purchase, with earned points and with real money, are section 6.12. The chat does not require one. |
-| Gamification owner | אחראית גיימיפיקציה. Owns skins, the shop, points, real-money cosmetics, and gamification. No name is set here. |
+| Streak | Consecutive local days of check-in. It continues only if yesterday was a check-in. Day 7, 14, and so on add 50 bonus coins on top of the daily 10 (section 6.12). אחראית גיימיפיקציה sets the extra amount. |
+| Daily check-in | The Profile button, once per local day. It grants bonus coins. The current amount is 10 (`lib/rewards.ts`). |
+| Mission | One of three daily goals on the same Profile card: check in, comment, or sample two series. The claim grants bonus coins. The current amounts are 15, 15, and 20 (`lib/rewards.ts`). |
+| Companion | A primary pillar. One friend in the app. She shapes the figure and talks to it. Suggesting a series is something the friend can do, not the product. The chat is never sold (section 6.13). |
+| Create-A-Lama | The character creator for that companion: name, body, face, skin, hair, and outfit. Part of section 6.13, not a shop. Saved on the device only. |
+| Skin | A cosmetic for that companion. The Looks screen says they are not in this version. The API has point prices. No screen sells one. The chat does not require one. |
+| Gamification owner | אחראית גיימיפיקציה. Still the owner of a future cosmetic shop, of real-money looks, and of the open coin amounts in section 6.3 (check-in, missions, finishing an episode, rewarded ad, daily ad cap, bonus expiry length). No name is set. |
 | Customer ID | A short, unique ID shown in Profile, used to identify the viewer in support. |
-| Tier 1 support | Post-MVP. A human handoff from the companion when a practical problem is beyond it. Not the companion's job. |
-| Escalation | Post-MVP. Handing a conversation from the companion to a human agent, with the customer ID and the transcript. |
+| Tier 1 support | Not built. The local companion fallback can say a person will look. No case is filed. |
+| Escalation | Not built. There is no handoff from the companion to a human agent. |
 | Guest account | An account created automatically on the device, without sign-up. |
 | Entitlement | A server record that a viewer has access to an episode or to VIP. |
 | Install attribution | Identifying which ad or campaign led to an install. |

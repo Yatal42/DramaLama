@@ -11,9 +11,15 @@ export default function WalletScreen() {
   return (
     <Subpage title="My wallet">
       <View style={styles.balances}>
-        <Stat label="Coins" value={String(wallet.coins)} />
+        <Stat label="Paid coins" value={String(wallet.paidCoins)} />
+        <Stat label="Bonus coins" value={String(wallet.bonusCoins)} />
         <Stat label={wallet.vipActive ? `Renews ${wallet.vipRenews}` : 'VIP status'} value={wallet.vipActive ? 'VIP' : 'Free'} />
       </View>
+      {wallet.bonusExpiresAt && wallet.bonusCoins > 0 ? (
+        <Text style={styles.expiry}>
+          Bonus expires {new Date(wallet.bonusExpiresAt).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
+        </Text>
+      ) : null}
       <Pressable onPress={() => router.push('/store')} style={styles.store}>
         <Icon name="store" size={16} color={colors.accent} />
         <Text style={styles.storeText}>Store</Text>
@@ -76,6 +82,12 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 11,
     textAlign: 'center',
+  },
+  expiry: {
+    color: colors.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 8,
   },
   store: {
     flexDirection: 'row',

@@ -7,9 +7,9 @@ import { colors } from '@/constants/theme';
 const pages = {
   faq: {
     title: 'FAQ',
-    body: `The first episodes of a series are free. Later episodes unlock with coins, VIP, or a rewarded ad.
+    body: `The first episodes of a series are free. Later episodes unlock with coins or VIP.
 
-Coins unlock episodes. They come from the welcome gift and coin packs.
+Coins unlock episodes. Paid coins come from coin packs. Bonus coins come from the welcome gift, the first comment on a series, check-in, missions, finishing an episode, and rewarded ads. A rewarded ad adds bonus coins and does not unlock the episode. Bonus coins expire.
 
 VIP unlocks every episode until it renews. Restore it from Settings if this device already bought it.
 

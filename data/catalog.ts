@@ -1,3 +1,5 @@
+import { episodeCoinPrice } from '../lib/rewards';
+
 export type Episode = {
   id: string;
   number: number;
@@ -41,11 +43,19 @@ type SeriesInput = Omit<Series, 'episodes' | 'poster' | 'freeEpisodeCount' | 'co
 };
 
 function build(input: SeriesInput): Series {
-  const { episodeTitles, episodeVideoUrls, episodeDurations, freeEpisodeCount, coinPrice, ...rest } = input;
+  const {
+    episodeTitles,
+    episodeVideoUrls,
+    episodeDurations,
+    freeEpisodeCount,
+    coinPrice: _storedCoinPrice,
+    ...rest
+  } = input;
+  void _storedCoinPrice;
   return {
     ...rest,
     freeEpisodeCount: freeEpisodeCount ?? 1,
-    coinPrice: coinPrice ?? 10,
+    coinPrice: episodeCoinPrice,
     poster: `https://picsum.photos/seed/dramashorts-${input.id}/600/900`,
     episodes: episodeTitles.map((title, index) => {
       const number = index + 1;

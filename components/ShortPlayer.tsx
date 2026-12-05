@@ -33,6 +33,7 @@ type ShortPageProps = {
   onEpisodes: () => void;
   onEnded?: () => void;
   onChromeVisible?: (visible: boolean) => void;
+  onProgress?: (positionSec: number) => void;
 };
 
 const chromeIdleMs = 10_000;
@@ -86,6 +87,7 @@ function ShortPlayer({
   onEpisodes,
   onEnded,
   onChromeVisible,
+  onProgress,
   still,
 }: ShortPageProps & { source: string; still: string | null }) {
   const { markProgress } = usePlayback();
@@ -119,6 +121,10 @@ function ShortPlayer({
   const startedRef = useRef(false);
   const handleEnded = useEffectEvent(() => onEnded?.());
   const reportChrome = useEffectEvent((visible: boolean) => onChromeVisible?.(visible));
+  const reportProgress = useEffectEvent((positionSec: number) => {
+    if (!active) return;
+    onProgress?.(positionSec);
+  });
 
   if (active !== wasActive) {
     setWasActive(active);
@@ -131,7 +137,10 @@ function ShortPlayer({
         setPlaying(isPlaying);
         if (isPlaying) setPictureIn(true);
       }),
-      player.addListener('timeUpdate', ({ currentTime }) => setPosition(currentTime)),
+      player.addListener('timeUpdate', ({ currentTime }) => {
+        setPosition(currentTime);
+        reportProgress(currentTime);
+      }),
       player.addListener('sourceLoad', ({ duration: loaded }) => {
         if (loaded > 0) setDuration(loaded);
       }),

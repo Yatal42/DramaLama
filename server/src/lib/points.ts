@@ -1,20 +1,12 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 
+import { checkInPayout, episodeFinishCoins, missionReward } from '../../../lib/rewards';
 import { getDatabase } from '../db/client';
 import { checkins, episodes, ledgerEntries, ownedSkins, wallets } from '../db/schema';
 import { HttpError } from './errors';
 import { newId } from './ids';
+import { grantBonus } from './money';
 import { shopSkin } from './skins';
-
-export const checkInPoints = 10;
-export const streakBonusPoints = 50;
-export const episodeFinishPoints = 8;
-
-const missionRewards: Record<string, number> = {
-  checkin: 15,
-  comment: 15,
-  series: 20,
-};
 
 type Tx = Parameters<Parameters<Awaited<ReturnType<typeof getDatabase>>['db']['transaction']>[0]>[0];
 
@@ -61,19 +53,23 @@ export async function rewardStatus(userId: string, localDate?: string) {
   const { db } = await getDatabase();
   const rows = await db.select().from(checkins).where(eq(checkins.userId, userId));
   const latest = [...rows].sort((a, b) => (a.localDate < b.localDate ? 1 : -1))[0];
-  const status: { streak: number; lastCheckIn: string | null; claimedMissions?: string[] } = {
+  const status: { streak: number; lastCheckIn: string | null; claimedMissions?: string[]; adsToday?: number } = {
     streak: latest?.streak ?? 0,
     lastCheckIn: latest?.localDate ?? null,
   };
   if (!localDate || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) return status;
   const lines = await db
-    .select({ key: ledgerEntries.idempotencyKey, refId: ledgerEntries.refId })
+    .select({ key: ledgerEntries.idempotencyKey, refId: ledgerEntries.refId, reason: ledgerEntries.reason })
     .from(ledgerEntries)
-    .where(and(eq(ledgerEntries.userId, userId), eq(ledgerEntries.reason, 'mission')));
+    .where(
+      and(eq(ledgerEntries.userId, userId), or(eq(ledgerEntries.reason, 'mission'), eq(ledgerEntries.reason, 'ad'))),
+    );
   const suffix = `:${localDate}`;
   status.claimedMissions = lines
-    .filter((line) => line.refId && line.key.endsWith(suffix))
+    .filter((line) => line.reason === 'mission' && line.refId && line.key.endsWith(suffix))
     .map((line) => line.refId as string);
+  const adPrefix = `ad:${userId}:${localDate}:`;
+  status.adsToday = lines.filter((line) => line.reason === 'ad' && line.key.startsWith(adPrefix)).length;
   return status;
 }
 
@@ -133,9 +129,9 @@ export async function checkIn(userId: string, localDate: string) {
         .from(checkins)
         .where(and(eq(checkins.userId, userId), eq(checkins.localDate, shiftDate(localDate, -1))));
       const streak = yesterday ? yesterday.streak + 1 : 1;
-      const earned = checkInPoints + (streak % 7 === 0 ? streakBonusPoints : 0);
+      const earned = checkInPayout(streak);
       await tx.insert(checkins).values({ userId, localDate, streak, pointsGranted: earned });
-      const granted = await grantPoints(tx, wallet, {
+      const granted = await grantBonus(tx, wallet, {
         userId,
         amount: earned,
         reason: 'checkin',
@@ -146,7 +142,10 @@ export async function checkIn(userId: string, localDate: string) {
       return {
         earned: granted.earned,
         points: granted.points,
-        coins: wallet.paidCoins + wallet.bonusCoins,
+        coins: granted.coins,
+        bonusCoins: granted.bonusCoins,
+        paidCoins: granted.paidCoins,
+        bonusExpiresAt: granted.bonusExpiresAt,
         streak,
         date: localDate,
       };
@@ -168,14 +167,14 @@ export async function checkIn(userId: string, localDate: string) {
 }
 
 export async function claimMission(userId: string, missionId: string, localDate: string) {
-  const reward = missionRewards[missionId];
+  const reward = missionReward(missionId);
   if (reward == null) throw new HttpError(404, 'not_found', 'That mission is not available.');
   const { db } = await getDatabase();
   try {
     return await db.transaction(async (tx) => {
       const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
       if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
-      const granted = await grantPoints(tx, wallet, {
+      const granted = await grantBonus(tx, wallet, {
         userId,
         amount: reward,
         reason: 'mission',
@@ -183,7 +182,7 @@ export async function claimMission(userId: string, missionId: string, localDate:
         refType: 'mission',
         refId: missionId,
       });
-      return { ...granted, coins: wallet.paidCoins + wallet.bonusCoins, date: localDate };
+      return { ...granted, date: localDate };
     });
   } catch (error) {
     if (!isUnique(error)) throw error;
@@ -199,15 +198,15 @@ export async function rewardEpisode(userId: string, episodeId: string) {
     return await db.transaction(async (tx) => {
       const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
       if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
-      const granted = await grantPoints(tx, wallet, {
+      const granted = await grantBonus(tx, wallet, {
         userId,
-        amount: episodeFinishPoints,
+        amount: episodeFinishCoins,
         reason: 'episode_finish',
         idempotencyKey: `finish:${userId}:${episodeId}`,
         refType: 'episode',
         refId: episodeId,
       });
-      return { ...granted, coins: wallet.paidCoins + wallet.bonusCoins };
+      return granted;
     });
   } catch (error) {
     if (!isUnique(error)) throw error;

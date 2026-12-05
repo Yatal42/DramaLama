@@ -2,6 +2,7 @@ import { Asset } from 'expo-asset';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import { preloadFacePresets } from '@/components/avatar/loadFace';
 import { preloadQuaterniusHair } from '@/components/avatar/loadHair';
 import { createMorphBodyRoot } from '@/components/avatar/morphBody';
 import type { AvatarGender } from '@/lib/avatar';
@@ -96,11 +97,11 @@ async function loadGlbModule(moduleId: number): Promise<THREE.Group> {
 export async function loadHumanBody(gender: AvatarGender = 'male'): Promise<THREE.Group> {
   const moduleId = gender === 'female' ? femaleModule : maleModule;
   try {
-    const [root] = await Promise.all([loadGlbModule(moduleId), preloadQuaterniusHair()]);
+    const [root] = await Promise.all([loadGlbModule(moduleId), preloadQuaterniusHair(), preloadFacePresets()]);
     root.userData.gender = gender;
     return root;
   } catch {
-    await preloadQuaterniusHair().catch(() => undefined);
+    await Promise.all([preloadQuaterniusHair().catch(() => undefined), preloadFacePresets()]);
     const fallback = prepareRoot(createMorphBodyRoot()) as THREE.Group;
     fallback.userData.gender = gender;
     return fallback;

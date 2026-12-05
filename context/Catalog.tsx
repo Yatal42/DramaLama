@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { buildCatalog, seriesList as bundledSeries, setLiveSeries, type Series } from '@/data/catalog';
 import { fetchHome, type HomeSeries } from '@/lib/api';
 import { apiEnabled } from '@/lib/apiConfig';
+import { episodeCoinPrice } from '@/lib/rewards';
 
 type CatalogValue = ReturnType<typeof buildCatalog> & { source: 'local' | 'api' };
 
@@ -30,7 +31,7 @@ function toSeries(row: HomeSeries): Series {
       videoUrl: episode.videoUrl ?? '',
     })),
     freeEpisodeCount: row.freeEpisodeCount,
-    coinPrice: row.coinPrice,
+    coinPrice: episodeCoinPrice,
     mature: row.mature,
   };
 }

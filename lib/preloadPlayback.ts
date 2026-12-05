@@ -7,6 +7,14 @@ type Entry = { url: string; expiresAt: number };
 const cache = new Map<string, Entry>();
 const inflight = new Map<string, Promise<string | null>>();
 
+export function rememberPlaybackUrl(episodeId: string, url: string, expiresAt?: string | null) {
+  const parsed = expiresAt ? Date.parse(expiresAt) : Date.now() + 30 * 60 * 1000;
+  cache.set(episodeId, {
+    url,
+    expiresAt: Number.isFinite(parsed) ? parsed : Date.now() + 30 * 60 * 1000,
+  });
+}
+
 export function peekPlaybackUrl(episodeId: string) {
   const hit = cache.get(episodeId);
   if (!hit) return null;

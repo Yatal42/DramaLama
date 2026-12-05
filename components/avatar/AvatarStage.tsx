@@ -1,9 +1,10 @@
 import { GLView, type ExpoWebGLRenderingContext } from 'expo-gl';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { PixelRatio, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as THREE from 'three';
 
 import { syncCharacter } from '@/components/avatar/character';
+import { seatQuaterniusHair } from '@/components/avatar/loadHair';
 import { loadHumanBody } from '@/components/avatar/loadBody';
 import { applyMaterials, applyMorphs, catalogKey, isHumanAvatar } from '@/components/avatar/applyLook';
 import type { AvatarGender, AvatarLook } from '@/lib/avatar';
@@ -65,6 +66,7 @@ export function AvatarStage({
   const dragged = useRef(false);
   const boxHeight = useRef(1);
   const lastCatalog = useRef('');
+  const fitCamera = useRef<(width: number, height: number) => void>(() => {});
 
   useEffect(() => {
     const prev = api.current.look;
@@ -115,9 +117,16 @@ export function AvatarStage({
     renderer.setClearColor('#1C1C25', 1);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(26, width / Math.max(height, 1), 0.1, 40);
-    camera.position.set(0.1, 0.95, 3.4);
-    camera.lookAt(0, 0.85, 0);
+    const camera = new THREE.PerspectiveCamera(26, width / Math.max(height, 1), 0.08, 40);
+    camera.position.set(0, 0.9, 2.4);
+    camera.lookAt(0, 0.9, 0);
+
+    fitCamera.current = (nextWidth, nextHeight) => {
+      camera.aspect = nextWidth / Math.max(nextHeight, 1);
+      camera.updateProjectionMatrix();
+      renderer.setSize(nextWidth, nextHeight, false);
+      if (ready) captureFraming(character);
+    };
 
     scene.add(new THREE.AmbientLight('#FFF4EC', 0.62));
     const key = new THREE.DirectionalLight('#FFFFFF', 1.7);
@@ -156,46 +165,93 @@ export function AvatarStage({
     const camTarget = bodyCam.target.clone();
     const lookScratch = new THREE.Vector3();
 
+    function portraitBounds(root: THREE.Object3D) {
+      const box = new THREE.Box3();
+      const part = new THREE.Box3();
+      let found = false;
+      for (const name of ['FaceHead', 'Wolf3D_Head', 'Wolf3D_Hair', 'QuaterniusHair']) {
+        const node = root.getObjectByName(name);
+        if (!node || !node.visible) continue;
+        part.makeEmpty();
+        part.setFromObject(node);
+        if (part.isEmpty()) continue;
+        if (!found) box.copy(part);
+        else box.union(part);
+        found = true;
+      }
+      return found ? box : null;
+    }
+
     function captureFraming(target: THREE.Object3D) {
       target.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(target);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      if (size.y < 0.01) return;
+      const headBone = target.getObjectByName('Head') || target.getObjectByName('HeadSocket');
+      const hips = target.getObjectByName('Hips');
+      const headPos = new THREE.Vector3();
+      const hipsPos = new THREE.Vector3();
+      if (headBone) headBone.getWorldPosition(headPos);
+      else headPos.set(0, 1.35, 0);
+      if (hips) hips.getWorldPosition(hipsPos);
+      else hipsPos.set(0, headPos.y * 0.55, 0);
 
-      const padding = 1.18;
-      const fitHeight = size.y * padding;
-      const fitWidth = size.x * padding;
-      const dist = Math.max(
-        fitHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)),
-        fitWidth / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect),
-        2.2,
-      );
-      bodyCam.position.set(center.x + 0.08, center.y + size.y * 0.02, center.z + dist);
-      bodyCam.target.set(center.x, center.y + size.y * 0.04, center.z);
+      const crown = headPos.y + Math.max(0.12, (headPos.y - hipsPos.y) * 0.22);
+      const feet = Math.max(0, hipsPos.y - (crown - hipsPos.y) * 1.05);
+      const span = Math.max(crown - feet, 0.8);
+      const midY = feet + span * 0.48;
+      const halfFov = (camera.fov * Math.PI) / 360;
+      const tanHalf = Math.max(Math.tan(halfFov), 0.05);
+      const dist = (span * 0.64) / tanHalf;
+      bodyCam.position.set(0.04, midY + span * 0.03, dist);
+      bodyCam.target.set(0, midY + span * 0.04, 0);
 
-      const head =
-        target.getObjectByName('Wolf3D_Head') ||
-        target.getObjectByName('Head') ||
-        target.getObjectByName('HeadSocket');
-      const headBox = new THREE.Box3();
-      if (head) headBox.setFromObject(head);
-      const headSize = new THREE.Vector3();
-      const headCenter = new THREE.Vector3();
-      if (head && !headBox.isEmpty()) {
-        headBox.getSize(headSize);
-        headBox.getCenter(headCenter);
-        headCenter.y = headBox.min.y + headSize.y * 0.62;
-      } else {
-        headSize.set(size.x * 0.34, size.y * 0.22, size.z * 0.3);
-        headCenter.set(center.x, box.max.y - headSize.y * 0.38, center.z);
+      const portrait = portraitBounds(target);
+      const presetFace = target.getObjectByName('FaceHead');
+      if (presetFace?.visible) {
+        faceCam.target.set(headPos.x, headPos.y + 0.04, 0);
+        faceCam.position.set(headPos.x, headPos.y + 0.04, 0.7);
       }
-      const faceDist = Math.max(headSize.y * 2.85, headSize.x * 2.45, 0.9);
-      faceCam.target.copy(headCenter);
-      faceCam.position.set(headCenter.x + 0.02, headCenter.y + headSize.y * 0.02, headCenter.z + faceDist);
-      shadow.scale.setScalar(Math.max(0.7, size.x * 0.55));
+      const headMesh = presetFace?.visible ? null : target.getObjectByName('Wolf3D_Head');
+      let skullHeight = 0.22;
+      if (portrait && headMesh) {
+        const skull = new THREE.Box3().setFromObject(headMesh);
+        if (!skull.isEmpty()) {
+          skullHeight = Math.max(skull.max.y - skull.min.y, 0.16);
+          const above = portrait.max.y - skull.max.y;
+          const below = skull.min.y - portrait.min.y;
+          const floating = above > skullHeight * 0.9 && above > below + skullHeight * 0.35;
+          const preset = headMesh.name === 'FaceHead';
+          if (preset || floating || portrait.min.y > portrait.max.y) {
+            portrait.copy(skull);
+            portrait.max.y += skullHeight * (preset ? 0.16 : 0.42);
+            portrait.min.y -= skullHeight * (preset ? 0.06 : 0.08);
+          }
+        }
+      }
+      if (presetFace?.visible) {
+        shadow.position.y = feet;
+        shadow.scale.setScalar(Math.max(0.65, span * 0.28));
+        return;
+      }
+      if (portrait) {
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        portrait.getSize(size);
+        portrait.getCenter(center);
+        const shortHair = api.current.look.hair === 'undercut';
+        const pad = shortHair ? 1.22 : 1.28;
+        const aspect = Math.max(camera.aspect, 0.01);
+        const distY = (size.y * pad * 0.5) / tanHalf;
+        const distX = (size.x * pad * 0.5) / Math.max(tanHalf * aspect, 0.05);
+        const faceDist = Math.max(distY, distX, headMesh?.name === 'FaceHead' ? 0.34 : shortHair ? 0.54 : 0.62);
+        faceCam.target.set(center.x, center.y, 0);
+        faceCam.position.set(center.x + 0.012, center.y, faceDist);
+      } else {
+        const faceY = headPos.y + (crown - headPos.y) * 0.45;
+        const faceDist = Math.max(span * 0.62, 0.7);
+        faceCam.target.set(headPos.x, faceY, 0);
+        faceCam.position.set(headPos.x + 0.015, faceY, faceDist);
+      }
+      shadow.position.y = feet;
+      shadow.scale.setScalar(Math.max(0.65, span * 0.28));
     }
 
     function mountBody(body: THREE.Group, gender: AvatarGender) {
@@ -251,6 +307,7 @@ export function AvatarStage({
     requestBody(api.current.look.gender);
 
     const started = performance.now();
+    let framedHair = '';
 
     const loop = () => {
       if (!alive.current) {
@@ -281,6 +338,16 @@ export function AvatarStage({
           /* keep rendering previous frame */
         }
         api.current.dirty = false;
+        captureFraming(character);
+      }
+      if (ready) {
+        const pending = character.userData.pendingHair;
+        const hair = character.getObjectByName('QuaterniusHair') || character.getObjectByName('Wolf3D_Hair');
+        const token = pending ? `pending:${String(pending)}` : hair ? `${hair.name}:${hair.visible}` : 'none';
+        if (token !== framedHair) {
+          captureFraming(character);
+          framedHair = token;
+        }
       }
       const goal = api.current.focus === 'face' ? faceCam : bodyCam;
       camPos.x = lerp(camPos.x, goal.position.x, 0.08);
@@ -297,6 +364,7 @@ export function AvatarStage({
       const talkingNow = api.current.talking;
       character.rotation.y = api.current.yaw;
       character.position.y = baseY + Math.sin(t * (talkingNow ? 6 : 1.7)) * (talkingNow ? 0.03 : 0.015);
+      if (ready) seatQuaterniusHair(character);
       renderer.render(scene, camera);
       gl.endFrameEXP();
     };
@@ -305,9 +373,19 @@ export function AvatarStage({
 
   return (
     <View style={[styles.stage, style]}>
-      <GLView style={styles.gl} onContextCreate={onContextCreate} />
+      <GLView
+        style={styles.gl}
+        onContextCreate={onContextCreate}
+        onLayout={(event) => {
+          const { width, height } = event.nativeEvent.layout;
+          const ratio = PixelRatio.get();
+          fitCamera.current(Math.max(1, Math.round(width * ratio)), Math.max(1, Math.round(height * ratio)));
+        }}
+      />
       {interactive ? (
         <View
+          accessibilityRole="button"
+          accessibilityLabel="Turn"
           style={styles.touch}
           onLayout={(event) => {
             boxHeight.current = event.nativeEvent.layout.height;

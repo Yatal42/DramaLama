@@ -143,9 +143,9 @@ test('guest, free playback, locked episode, and coin unlock', async () => {
   );
   const unlockBody = await unlock.json();
   assert.equal(unlock.status, 200);
-  assert.equal(unlockBody.charged, 20);
-  assert.equal(unlockBody.bonusCoins, 30);
-  assert.equal(unlockBody.paidCoins, 100);
+  assert.equal(unlockBody.charged, 10);
+  assert.equal(unlockBody.bonusCoins, 50);
+  assert.equal(unlockBody.paidCoins, 90);
   assert.equal(unlockBody.playback.status, 'ready');
 
   const replay = await app.request(
@@ -155,7 +155,7 @@ test('guest, free playback, locked episode, and coin unlock', async () => {
   const replayBody = await replay.json();
   assert.equal(replay.status, 200);
   assert.equal(replayBody.charged, 0);
-  assert.equal(replayBody.coins, 130);
+  assert.equal(replayBody.coins, 140);
 
   const progress = await app.request(
     '/me/progress',
@@ -188,8 +188,12 @@ test('guest, free playback, locked episode, and coin unlock', async () => {
   assert.equal(link.status, 501);
   assert.ok(linkBody.missing.includes('APPLE_CLIENT_ID'));
 
-  const ad = await app.request('/ads/reward-ticket', json({ episodeId: 'ceo-contract-7' }, token));
-  assert.equal(ad.status, 501);
+  const ad = await app.request(
+    '/ads/reward-ticket',
+    json({ episodeId: 'ceo-contract-7', idempotencyKey: 'ad-ceo-contract-7-1' }, token),
+  );
+  assert.equal(ad.status, 200);
+  assert.equal((await ad.json()).earned, 10);
 
   const removed = await app.request('/me', { method: 'DELETE', headers: { authorization: `Bearer ${token}` } });
   assert.equal(removed.status, 200);
@@ -197,7 +201,7 @@ test('guest, free playback, locked episode, and coin unlock', async () => {
   assert.equal(closed.status, 401);
 });
 
-test('points are granted once and skins spend them', async () => {
+test('check-in, missions, and episode finish grant bonus coins once', async () => {
   const guestResponse = await app.request('/auth/guest', json({ deviceId: 'device-skins-001', platform: 'ios' }));
   const guest = await guestResponse.json();
   assert.equal(guestResponse.status, 200);
@@ -207,74 +211,52 @@ test('points are granted once and skins spend them', async () => {
   const checkinBody = await checkin.json();
   assert.equal(checkin.status, 200);
   assert.equal(checkinBody.earned, 10);
-  assert.equal(checkinBody.points, 10);
+  assert.equal(checkinBody.points, 0);
+  assert.equal(checkinBody.coins, 60);
   assert.equal(checkinBody.streak, 1);
 
   const again = await app.request('/me/checkin', json({}, token));
   const againBody = await again.json();
   assert.equal(again.status, 200);
   assert.equal(againBody.earned, 0);
-  assert.equal(againBody.points, 10);
+  assert.equal(againBody.coins, 60);
 
   const mission = await app.request('/me/missions/checkin/claim', json({}, token));
   const missionBody = await mission.json();
   assert.equal(mission.status, 200);
   assert.equal(missionBody.earned, 15);
-  assert.equal(missionBody.points, 25);
+  assert.equal(missionBody.coins, 75);
   const missionAgain = await app.request('/me/missions/checkin/claim', json({}, token));
   assert.equal((await missionAgain.json()).earned, 0);
 
-  const finish = await app.request('/me/episodes/ceo-contract-1/reward', json({}, token));
+  const finish = await app.request('/me/episodes/ten-thousand-dollar-bet-1/reward', json({}, token));
   const finishBody = await finish.json();
   assert.equal(finish.status, 200);
   assert.equal(finishBody.earned, 8);
-  assert.equal(finishBody.points, 33);
-  const finishAgain = await app.request('/me/episodes/ceo-contract-1/reward', json({}, token));
+  assert.equal(finishBody.coins, 83);
+  const finishAgain = await app.request('/me/episodes/ten-thousand-dollar-bet-1/reward', json({}, token));
   assert.equal((await finishAgain.json()).earned, 0);
 
   const missing = await app.request('/me/episodes/not-a-real-episode/reward', json({}, token));
   assert.equal(missing.status, 404);
 
-  const poor = await app.request('/me/skins/hair-violet/buy', json({}, token));
-  assert.equal(poor.status, 402);
-  const unknown = await app.request('/me/skins/not-a-skin/buy', json({}, token));
-  assert.equal(unknown.status, 404);
-
   const buy = await app.request('/me/skins/skin-sand/buy', json({}, token));
-  const buyBody = await buy.json();
-  assert.equal(buy.status, 200);
-  assert.equal(buyBody.charged, 10);
-  assert.equal(buyBody.points, 23);
-  assert.equal(buyBody.owned.some((row: { id: string }) => row.id === 'skin-sand'), true);
-
-  const buyAgain = await app.request('/me/skins/skin-sand/buy', json({}, token));
-  const buyAgainBody = await buyAgain.json();
-  assert.equal(buyAgain.status, 200);
-  assert.equal(buyAgainBody.charged, 0);
-  assert.equal(buyAgainBody.points, 23);
-
-  const equip = await app.request('/me/skins/skin-sand/equip', json({}, token));
-  const equipBody = await equip.json();
-  assert.equal(equip.status, 200);
-  assert.equal(equipBody.owned.find((row: { id: string; equipped: boolean }) => row.id === 'skin-sand').equipped, true);
+  assert.equal(buy.status, 402);
 
   const wallet = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
   const walletBody = await wallet.json();
-  assert.equal(walletBody.points, 23);
-  assert.equal(walletBody.coins, 0);
+  assert.equal(walletBody.points, 0);
+  assert.equal(walletBody.bonusCoins, 83);
+  assert.equal(walletBody.coins, 83);
   assert.equal(walletBody.streak, 1);
   assert.equal(walletBody.lastCheckIn, checkinBody.date);
-  assert.equal(
-    walletBody.transactions.some((item: { title: string; amount: number }) => item.title === 'Sand' && item.amount === -10),
-    true,
-  );
 
   const claimed = await app.request(`/me/wallet?localDate=${checkinBody.date}`, {
     headers: { authorization: `Bearer ${token}` },
   });
   const claimedBody = await claimed.json();
   assert.equal(claimedBody.claimedMissions.includes('checkin'), true);
-  assert.equal(claimedBody.points, 23);
+  assert.equal(claimedBody.points, 0);
 });
 
 const companionPayload = {
@@ -459,22 +441,20 @@ test('welcome gift, 10-coin episodes, comment coins, and a single-episode ad', a
 
   const beforeAd = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
   const coinsBeforeAd = (await beforeAd.json()).coins as number;
-  const ad = await app.request('/ads/reward-ticket', json({ episodeId: 'ten-thousand-dollar-bet-3' }, token));
+  const ad = await app.request(
+    '/ads/reward-ticket',
+    json({ episodeId: 'ten-thousand-dollar-bet-3', idempotencyKey: 'economy-ad-1', localDate: '2026-12-04' }, token),
+  );
   const adBody = await ad.json();
   assert.equal(ad.status, 200);
-  assert.equal(adBody.unlocked, true);
-  assert.equal(adBody.episodeId, 'ten-thousand-dollar-bet-3');
+  assert.equal(adBody.unlocked, false);
+  assert.equal(adBody.earned, 10);
   const playAd = await app.request('/episodes/ten-thousand-dollar-bet-3/playback', {
     headers: { authorization: `Bearer ${token}` },
   });
-  assert.notEqual((await playAd.json()).status, 'locked');
-  const playNext = await app.request('/episodes/ten-thousand-dollar-bet-4/playback', {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  assert.equal((await playNext.json()).status, 'locked');
+  assert.equal((await playAd.json()).status, 'locked');
   const afterAd = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
   const afterAdBody = await afterAd.json();
-  assert.equal(afterAdBody.coins, coinsBeforeAd);
-  assert.equal(afterAdBody.unlocked.includes('ten-thousand-dollar-bet-3'), true);
-  assert.equal(afterAdBody.unlocked.includes('ten-thousand-dollar-bet-4'), false);
+  assert.equal(afterAdBody.coins, coinsBeforeAd + 10);
+  assert.equal(afterAdBody.unlocked.includes('ten-thousand-dollar-bet-3'), false);
 });

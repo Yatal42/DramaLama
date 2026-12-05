@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 
+import { episodeCoinPrice } from '../../../lib/rewards';
 import type { AppDatabase } from '../db/client';
 import { collections, episodes, genres, homeRows, popularSearches, series, seriesTags, tags } from '../db/schema';
 
@@ -92,7 +93,7 @@ export async function loadCatalog(db: AppDatabase) {
       accent: row.accent,
       episodes: episodesBySeries.get(row.id) ?? [],
       freeEpisodeCount: row.freeEpisodeCount,
-      coinPrice: row.coinPrice,
+      coinPrice: episodeCoinPrice,
       mature: row.contentRating === 'mature' ? true : undefined,
       status: row.status,
     };

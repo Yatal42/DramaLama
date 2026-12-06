@@ -1,4 +1,4 @@
-import { Image, type ImageSourcePropType } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 
 const localPosters: Record<string, ImageSourcePropType> = {
   'ten-thousand-dollar-bet': require('@/assets/posters/ten-thousand-dollar-bet.jpg'),
@@ -12,10 +12,7 @@ export function posterSource(show: { id: string; poster: string }): ImageSourceP
 
 export function posterUri(show: { id: string; poster: string }) {
   const local = localPosters[show.id];
-  if (!local) return show.poster;
   if (typeof local === 'string') return local;
-  if (typeof local === 'object' && 'uri' in local && typeof local.uri === 'string') return local.uri;
-  const resolve = Image.resolveAssetSource;
-  if (typeof resolve !== 'function') return show.poster;
-  return resolve(local).uri || show.poster;
+  if (local && typeof local === 'object' && 'uri' in local && typeof local.uri === 'string') return local.uri;
+  return show.poster;
 }

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,13 +8,22 @@ import { Icon, type IconName } from '@/components/Icon';
 import { colors, shadow } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
 import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
+import { track } from '@/lib/analytics';
 
 export default function StoreScreen() {
   const insets = useSafeAreaInsets();
   const wallet = useWallet();
   const { coins } = wallet;
+  const seen = useRef(false);
+
+  useEffect(() => {
+    if (seen.current) return;
+    seen.current = true;
+    track('store_view', { customerId: wallet.customerId });
+  }, [wallet.customerId]);
 
   function buy(pack: Product) {
+    track('purchase_start', { product_id: pack.id, customerId: wallet.customerId });
     const note = wallet.serverBacked
       ? 'The store receipt has to reach the server before the balance changes. Continuing will not add coins on this device.'
       : demoPurchaseNote;
@@ -24,6 +33,12 @@ export default function StoreScreen() {
         text: 'Continue',
         onPress: () => {
           void wallet.purchase(pack.id).then((result) => {
+            if (result.ok) {
+              track('purchase_success', { product_id: pack.id, customerId: wallet.customerId });
+              if (pack.kind === 'vip') {
+                track('subscription_start', { product_id: pack.id, customerId: wallet.customerId });
+              }
+            }
             Alert.alert(result.ok ? 'Purchase complete' : 'Purchase failed', result.message);
           });
         },

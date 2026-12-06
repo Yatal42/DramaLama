@@ -11,6 +11,7 @@ import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
 import type { Episode, Series } from '@/data/catalog';
 import { totalComments } from '@/data/comments';
+import { track } from '@/lib/analytics';
 import { apiEnabled } from '@/lib/apiConfig';
 import { openingStill } from '@/lib/openingStill';
 import { posterUri } from '@/lib/posters';
@@ -30,6 +31,7 @@ type ShortPageProps = {
   locked?: boolean;
   muted?: boolean;
   captions?: boolean;
+  customerId?: string;
   info: ReactNode;
   onEpisodes: () => void;
   onEnded?: () => void;
@@ -84,6 +86,7 @@ function ShortPlayer({
   bottomInset = 0,
   muted = false,
   captions = false,
+  customerId,
   info,
   onEpisodes,
   onEnded,
@@ -120,7 +123,37 @@ function ShortPlayer({
   }
   const chrome = !chromeHidden;
   const startedRef = useRef(false);
+  const playbackLogged = useRef(false);
+  const completed = useRef(false);
   const handleEnded = useEffectEvent(() => onEnded?.());
+  const noteStart = useEffectEvent(() => {
+    if (!active || playbackLogged.current) return;
+    playbackLogged.current = true;
+    track('episode_start', {
+      series_id: show.id,
+      episode_id: episode.id,
+      ...(customerId ? { customerId } : {}),
+    });
+  });
+  const noteComplete = useEffectEvent(() => {
+    if (loop || completed.current) return;
+    completed.current = true;
+    track('episode_complete', {
+      series_id: show.id,
+      episode_id: episode.id,
+      ...(customerId ? { customerId } : {}),
+    });
+  });
+  const noteDrop = useEffectEvent(() => {
+    if (!playbackLogged.current || completed.current) return;
+    const raw = player.currentTime;
+    track('episode_drop', {
+      series_id: show.id,
+      episode_id: episode.id,
+      second: Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 0,
+      ...(customerId ? { customerId } : {}),
+    });
+  });
   const reportChrome = useEffectEvent((visible: boolean) => onChromeVisible?.(visible));
   const reportProgress = useEffectEvent((positionSec: number) => {
     if (!active) return;
@@ -136,7 +169,10 @@ function ShortPlayer({
     const subs = [
       player.addListener('playingChange', ({ isPlaying }) => {
         setPlaying(isPlaying);
-        if (isPlaying) setPictureIn(true);
+        if (isPlaying) {
+          setPictureIn(true);
+          noteStart();
+        }
       }),
       player.addListener('timeUpdate', ({ currentTime }) => {
         setPosition(currentTime);
@@ -148,7 +184,10 @@ function ShortPlayer({
       player.addListener('statusChange', ({ status }) => {
         setFailed(status === 'error');
       }),
-      player.addListener('playToEnd', () => handleEnded()),
+      player.addListener('playToEnd', () => {
+        noteComplete();
+        handleEnded();
+      }),
     ];
     return () => subs.forEach((sub) => sub.remove());
   }, [player]);
@@ -179,6 +218,21 @@ function ShortPlayer({
       player.pause();
     }
   }, [active, player, startAt]);
+
+  useEffect(() => {
+    if (!active) return;
+    let armed = false;
+    const handle = setTimeout(() => {
+      armed = true;
+    }, 0);
+    return () => {
+      clearTimeout(handle);
+      if (!armed) return;
+      noteDrop();
+      playbackLogged.current = false;
+      completed.current = false;
+    };
+  }, [active]);
 
   useEffect(() => {
     Animated.timing(chromeOpacity, {
@@ -286,6 +340,7 @@ function ShortPlayer({
           <ActionRail
             show={show}
             episode={episode}
+            customerId={customerId}
             commentTotal={commentTotal}
             onEpisodes={onEpisodes}
             onComments={() => setCommentsOpen(true)}

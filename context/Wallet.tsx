@@ -901,7 +901,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             bonusExpiresAt?: string | null;
           }>('/me/missions/' + encodeURIComponent(id) + '/claim', {
             method: 'POST',
-            body: JSON.stringify({ localDate: dayKey() }),
+            body: JSON.stringify({ localDate: dayKey(), offsetMinutes: new Date().getTimezoneOffset() }),
           });
           const latest = stateRef.current;
           if (!result.ok) return { earned: 0, points: 0 };

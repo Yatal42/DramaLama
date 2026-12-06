@@ -9,6 +9,7 @@ import { colors, gradients } from '@/constants/theme';
 import { useWallet } from '@/context/Wallet';
 import type { Episode, Series } from '@/data/catalog';
 import { coinPacks, demoPurchaseNote, firstPurchaseBonus, vipPlans, type Product } from '@/data/store';
+import { track } from '@/lib/analytics';
 import { episodeCoinPrice, placeholderAdSeconds, rewardedAdCoins } from '@/lib/rewards';
 
 type PaywallSheetProps = {
@@ -28,6 +29,7 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
   const adEpisodeId = useRef(episode.id);
   const completingAd = useRef(false);
   const [open, setOpen] = useState(visible);
+  const viewedKey = useRef('');
   if (visible !== open) {
     const opening = visible && !open;
     setOpen(visible);
@@ -41,8 +43,14 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
     void wallet
       .unlockWithAd(episodeId, `${show.title} · Ep. ${episode.number} · ad`)
       .then((result) => {
-        if (result.ok) setError(`קיבלת ${rewardedAdCoins} מטבעות בונוס.`);
-        else setError(result.message ?? 'הפרסומת לא אושרה.');
+        if (result.ok) {
+          setError(`קיבלת ${rewardedAdCoins} מטבעות בונוס.`);
+          track('ad_reward', {
+            series_id: show.id,
+            episode_id: episodeId,
+            customerId: wallet.customerId,
+          });
+        } else setError(result.message ?? 'הפרסומת לא אושרה.');
       })
       .catch(() => {
         setError('הפרסומת לא אושרה.');
@@ -57,6 +65,21 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
   useEffect(() => {
     onAdActive?.(adSeconds !== null);
   }, [adSeconds, onAdActive]);
+
+  useEffect(() => {
+    if (!visible) {
+      viewedKey.current = '';
+      return;
+    }
+    const key = `${show.id}:${episode.id}`;
+    if (viewedKey.current === key) return;
+    viewedKey.current = key;
+    track('paywall_view', {
+      series_id: show.id,
+      episode_id: episode.id,
+      customerId: wallet.customerId,
+    });
+  }, [episode.id, show.id, visible, wallet.customerId]);
 
   useEffect(() => {
     if (adSeconds === null || completingAd.current) return;
@@ -87,6 +110,11 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
       setError(result.message ?? 'אין מספיק מטבעות. צפו בפרסומת או הפעילו מנוי.');
       return;
     }
+    track('unlock_coins', {
+      series_id: show.id,
+      episode_id: episode.id,
+      customerId: wallet.customerId,
+    });
     onUnlocked();
   }
 
@@ -114,8 +142,14 @@ export function PaywallSheet({ show, episode, visible, onClose, onUnlocked, onAd
               episodeCoinPrice,
               `${show.title} · Ep. ${episode.number}`,
             );
-            if (unlocked.ok) onUnlocked();
-            else setError('Coins added. You still need a few more for this episode.');
+            if (unlocked.ok) {
+              track('unlock_coins', {
+                series_id: show.id,
+                episode_id: episode.id,
+                customerId: wallet.customerId,
+              });
+              onUnlocked();
+            } else setError('Coins added. You still need a few more for this episode.');
           });
         },
       },

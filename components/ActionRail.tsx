@@ -4,12 +4,14 @@ import { Icon, type IconName } from '@/components/Icon';
 import { colors } from '@/constants/theme';
 import { usePlayback } from '@/context/Playback';
 import type { Episode, Series } from '@/data/catalog';
+import { track } from '@/lib/analytics';
 import { formatCount } from '@/lib/time';
 
 type ActionRailProps = {
   show: Series;
   episode: Episode;
   commentTotal: number;
+  customerId?: string;
   onEpisodes: () => void;
   onComments: () => void;
   style?: StyleProp<ViewStyle>;
@@ -19,6 +21,7 @@ export function ActionRail({
   show,
   episode,
   commentTotal,
+  customerId,
   onEpisodes,
   onComments,
   style,
@@ -33,14 +36,31 @@ export function ActionRail({
         icon={liked ? 'heartFill' : 'heart'}
         color={liked ? colors.accent : colors.text}
         label={formatCount(show.likes + (liked ? 1 : 0))}
-        onPress={() => toggleLiked(episode.id)}
+        onPress={() => {
+          if (!liked) {
+            track('like', {
+              series_id: show.id,
+              episode_id: episode.id,
+              ...(customerId ? { customerId } : {}),
+            });
+          }
+          toggleLiked(episode.id);
+        }}
       />
       <RailButton icon="comment" label={formatCount(commentTotal)} onPress={onComments} />
       <RailButton
         icon={saved ? 'bookmarkFill' : 'bookmark'}
         color={saved ? colors.gold : colors.text}
         label={saved ? 'Saved' : 'Save'}
-        onPress={() => toggleSaved(show.id)}
+        onPress={() => {
+          if (!saved) {
+            track('save', {
+              series_id: show.id,
+              ...(customerId ? { customerId } : {}),
+            });
+          }
+          toggleSaved(show.id);
+        }}
       />
       <RailButton icon="episodes" label="Episodes" onPress={onEpisodes} />
       <RailButton
@@ -49,7 +69,16 @@ export function ActionRail({
         onPress={() => {
           Share.share({
             message: `Watching ${show.title}, episode ${episode.number}, on DramaLama`,
-          }).catch(() => {});
+          })
+            .then((result) => {
+              if (result.action === Share.dismissedAction) return;
+              track('share', {
+                series_id: show.id,
+                episode_id: episode.id,
+                ...(customerId ? { customerId } : {}),
+              });
+            })
+            .catch(() => {});
         }}
       />
     </View>

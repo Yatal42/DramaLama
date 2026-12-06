@@ -194,6 +194,7 @@ function SeriesPlayer({ show, episodeId }: { show: Series; episodeId: string }) 
             <ShortPage
               show={show}
               episode={item}
+              customerId={wallet.customerId}
               height={height}
               near={Math.abs(itemIndex - index) <= 1}
               active={focused && !sheet && !finished && !quizOpen && itemIndex === index && wallet.canWatch(show, item)}

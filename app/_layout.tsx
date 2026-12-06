@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppGates } from '@/components/AppGates';
 import { colors } from '@/constants/theme';
+import { track } from '@/lib/analytics';
 import { AvatarProvider } from '@/context/Avatar';
 import { CatalogProvider } from '@/context/Catalog';
 import { CompanionChatProvider } from '@/context/CompanionChat';
@@ -15,6 +17,13 @@ import { WalletProvider } from '@/context/Wallet';
 export { ErrorBoundary } from 'expo-router';
 
 export default function RootLayout() {
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    track('app_open');
+  }, []);
+
   return (
     <View style={styles.shell}>
       <View style={styles.frame}>

@@ -259,6 +259,54 @@ test('check-in, missions, and episode finish grant bonus coins once', async () =
   assert.equal(claimedBody.points, 0);
 });
 
+test('mission claims wait until the goal is done', async () => {
+  const guestResponse = await app.request('/auth/guest', json({ deviceId: 'device-mission-goals', platform: 'ios' }));
+  const guest = await guestResponse.json();
+  assert.equal(guestResponse.status, 200);
+  const token = guest.token as string;
+
+  const early = await app.request('/me/missions/checkin/claim', json({}, token));
+  const earlyBody = await early.json();
+  assert.equal(early.status, 409);
+  assert.equal(earlyBody.error, 'mission_not_ready');
+  const wallet = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  assert.equal((await wallet.json()).coins, 50);
+
+  const one = await app.request('/me/progress', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({ seriesId: 'ten-thousand-dollar-bet', episodeId: 'ten-thousand-dollar-bet-1', positionSec: 1 }),
+  });
+  assert.equal(one.status, 200);
+  const seriesEarly = await app.request('/me/missions/series/claim', json({}, token));
+  const seriesEarlyBody = await seriesEarly.json();
+  assert.equal(seriesEarly.status, 409);
+  assert.equal(seriesEarlyBody.error, 'mission_not_ready');
+  const still = await app.request('/me/wallet', { headers: { authorization: `Bearer ${token}` } });
+  assert.equal((await still.json()).coins, 50);
+
+  const two = await app.request('/me/progress', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      seriesId: 'stolen-by-the-outlaw-elf',
+      episodeId: 'stolen-by-the-outlaw-elf-1',
+      positionSec: 2,
+    }),
+  });
+  assert.equal(two.status, 200);
+  const series = await app.request('/me/missions/series/claim', json({}, token));
+  const seriesBody = await series.json();
+  assert.equal(series.status, 200);
+  assert.equal(seriesBody.earned, 20);
+  assert.equal(seriesBody.coins, 70);
+  const seriesAgain = await app.request('/me/missions/series/claim', json({}, token));
+  const seriesAgainBody = await seriesAgain.json();
+  assert.equal(seriesAgain.status, 200);
+  assert.equal(seriesAgainBody.earned, 0);
+  assert.equal(seriesAgainBody.coins, 70);
+});
+
 const companionPayload = {
   memory: {
     companionName: 'Lama',

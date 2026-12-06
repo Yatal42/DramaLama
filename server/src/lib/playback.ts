@@ -39,7 +39,7 @@ export async function playbackFor(userId: string, episodeId: string) {
       free: false,
       vip: wallet.vipActive,
       balance: { paidCoins: wallet.paidCoins, bonusCoins: wallet.bonusCoins, coins: wallet.coins },
-      methods: ['coins', 'vip', 'ad'] as const,
+      methods: ['coins', 'vip'] as const,
     };
   }
   const env = readEnv();

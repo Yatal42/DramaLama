@@ -39,8 +39,7 @@
       "expo-asset"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "baseUrl": "/preview"
+      "typedRoutes": true
     }
   }
 }

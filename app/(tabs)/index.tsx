@@ -23,7 +23,6 @@ import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
 import { recommendedSeries, seriesIdFromEpisode } from '@/lib/recommend';
 import { openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
-import { formatCount } from '@/lib/time';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -164,7 +163,7 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => openSeries(show.id)}
                 style={({ pressed }) => [styles.rankCard, pressed && styles.pressed]}>
-                <Poster show={show} showMeta={false} style={styles.rankPoster} />
+                <Poster show={show} showMeta={false} fade={false} style={styles.rankPoster} />
                 <Text style={[styles.rankNumber, index < 3 && styles.rankNumberTop]}>{index + 1}</Text>
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   {show.title}
@@ -301,14 +300,6 @@ function HeroCarousel({ width }: { width: number }) {
                   <View style={styles.heroCopy}>
                     <View style={styles.heroTags}>
                       {item.badge ? <BadgeTag badge={item.badge} style={styles.heroBadge} /> : null}
-                      <View style={styles.heroStat}>
-                        <Icon name="star" size={12} color={colors.gold} />
-                        <Text style={styles.heroStatText}>{item.rating.toFixed(1)}</Text>
-                      </View>
-                      <View style={styles.heroStat}>
-                        <Icon name="eye" size={12} color={colors.text} />
-                        <Text style={styles.heroStatText}>{formatCount(item.views)}</Text>
-                      </View>
                     </View>
                     <Text style={styles.heroTitle}>{item.title}</Text>
                     <Text style={styles.heroTagline} numberOfLines={2}>
@@ -488,22 +479,6 @@ const styles = StyleSheet.create({
   heroBadge: {
     position: 'relative',
   },
-  heroStat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(14,7,10,0.45)',
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,244,240,0.16)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  heroStatText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '700',
-  },
   heroTitle: {
     color: colors.text,
     fontSize: 32,
@@ -651,11 +626,11 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(246,197,107,0.75)',
   },
   wideCard: {
-    width: 220,
+    width: 156,
   },
   widePoster: {
-    width: 220,
-    height: 140,
+    width: 156,
+    height: 214,
   },
   cardTitle: {
     color: colors.text,

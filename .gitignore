@@ -38,6 +38,10 @@ server/.data
 # typescript
 *.tsbuildinfo
 
+# Python
+__pycache__/
+*.pyc
+
 # generated native folders
 /ios
 /android
@@ -47,5 +51,5 @@ server/.data
 /face-*.png
 .tmp-check/
 .vercel
-site/preview
+site/
 .env*

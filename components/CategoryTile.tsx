@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyl
 import { colors } from '@/constants/theme';
 import type { Category } from '@/data/catalog';
 import { openCategory } from '@/lib/nav';
+import { posterSource } from '@/lib/posters';
 import { seriesCount } from '@/lib/time';
 
 type CategoryTileProps = {
@@ -19,7 +20,7 @@ export function CategoryTile({ category, style }: CategoryTileProps) {
       onPress={() => openCategory(category.id)}
       style={({ pressed }) => [styles.tile, { backgroundColor: category.accent }, style, pressed && styles.pressed]}>
       {cover ? (
-        <Image source={{ uri: cover.poster }} style={styles.cover} resizeMode="cover" />
+        <Image source={posterSource(cover)} style={styles.cover} resizeMode="cover" />
       ) : null}
       <LinearGradient
         colors={[`${category.accent}F2`, `${category.accent}99`, 'rgba(0,0,0,0)']}
@@ -51,6 +52,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     right: 0,
     width: '55%',
+    height: '100%',
     transform: [{ rotate: '8deg' }, { scale: 1.25 }],
   },
   copy: {

@@ -26,7 +26,7 @@ webhookRoutes.post('/webhooks/revenuecat', async (c) => {
 });
 
 webhookRoutes.post('/webhooks/applovin-reward', async (c) => {
-  throw new HttpError(501, 'not_configured', 'AppLovin reward callbacks are not connected. No episode was unlocked.', {
+  throw new HttpError(501, 'not_configured', 'AppLovin reward callbacks are not connected. No bonus coins were granted.', {
     missing: ['APPLOVIN_EVENT_KEY'],
   });
 });

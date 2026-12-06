@@ -235,7 +235,7 @@ The ledger in the foundation holds coins. `coins_paid` and `coins_bonus` pay for
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `wallets`        | user_id, paid_coins, bonus_coins (cached balances, always equal to the sum of the ledger). A points balance is Post-MVP.                                                                                                                            |
 | `ledger_entries` | id, user_id, currency (coins_paid, coins_bonus), amount (positive or negative), reason (purchase, unlock, welcome, ad, refund, admin), ref_type, ref_id, idempotency_key (unique), reverses_entry_id, created_at. Point reasons are Post-MVP.     |
-| `entitlements`   | user_id, episode_id, source (coins, ad, vip, free, admin), ledger_entry_id, created_at. Unique on (user_id, episode_id).                                                                                                                            |
+| `entitlements`   | user_id, episode_id, source (coins, vip, free, admin), ledger_entry_id, created_at. Unique on (user_id, episode_id). A rewarded ad does not insert a row.                                                                                         |
 | `purchases`      | id, user_id, store, product_id, store_transaction_id (unique), type (coin_pack, subscription), status, amount, currency, raw. Cosmetic products are Post-MVP.                                                                                       |
 | `subscriptions`  | user_id, product_id, status, period_end, will_renew, store                                                                                                                                                                                          |
 | `ad_rewards`     | id, user_id, episode_id, network, ad_transaction_id (unique), status, created_at                                                                                                                                                                    |
@@ -243,10 +243,10 @@ The ledger in the foundation holds coins. `coins_paid` and `coins_bonus` pay for
 
 Rules:
 
-- Bonus coins are spent before paid coins. Refunds claw back paid coins first.
+- An unlock spends paid coins first, then bonus coins. A refund reverses the original purchase lines.
 - Balances are only changed by writing ledger entries, never edited directly.
 - VIP is checked from `subscriptions` at request time and does not create per-episode entitlements.
-- Ledger reasons in use: purchase, unlock, ad, refund, admin. The `welcome` reason is reserved for the open welcome-coins decision and is not used until that is decided.
+- Ledger reasons in use: purchase, unlock, welcome, ad, refund, admin. `welcome` is the 50-coin grant. `ad` adds bonus coins and does not unlock an episode.
 - Purchase types in use: `coin_pack` and `subscription`.
 
 The client may cache the coin balance so the screen can render before the next response. When `EXPO_PUBLIC_API_URL` is unset, that cache is the demo and the device is the only store. When it is set, the ledger is the source of truth. The saved companion figure may be cached on the device. It is not a skin inventory. Taste profiles and push campaigns stay Post-MVP (section 15).
@@ -264,7 +264,7 @@ All endpoints are JSON over HTTPS. The app sends a session token in the `Authori
 | Playback     | `GET /episodes/:id/playback` (returns a signed HLS URL, or a locked state with prices)                                                                             |
 | Library sync | `GET /me/progress`, `PUT /me/progress`, `GET /me/saves`, `PUT /me/saves/:seriesId`, `PUT /me/likes/:id`                                                            |
 | Profile      | `GET /me`, `PATCH /me`, `POST /me/avatar` (upload URL), `GET /me/wallet`, `GET /me/transactions?cursor=`                                                           |
-| Unlock       | `POST /episodes/:id/unlock` with `{ method: "coins" }` and an idempotency key, `POST /ads/reward-ticket`                                                           |
+| Unlock       | `POST /episodes/:id/unlock` with `{ method: "coins" }` and an idempotency key. `POST /ads/reward-ticket` grants bonus coins and does not unlock the episode.                      |
 | Store        | `GET /store/products`, `POST /store/restore`                                                                                                                       |
 | Webhooks     | `POST /webhooks/revenuecat`, `POST /webhooks/applovin-reward`, `POST /webhooks/appsflyer`, `POST /webhooks/mux`                                                     |
 | Push         | `PUT /me/push-token`, `PATCH /me/notification-settings`                                                                                                            |
@@ -350,7 +350,7 @@ The coin balance or VIP status updates only after the webhook arrives (PRD secti
 
 **Post-MVP:** cosmetic purchases, whether with earned points or real money, are PRD section 6.12. אחראית גיימיפיקציה owns them. This flow is not their design, and no product ids are set here. The chat is never paywalled.
 
-### 8.4 Rewarded ad unlock
+### 8.4 Rewarded ad
 
 ```mermaid
 sequenceDiagram
@@ -358,17 +358,15 @@ sequenceDiagram
     participant API
     participant MAX as AppLovinMAX
     participant DB
-    App->>API: POST /ads/reward-ticket (episode id)
-    API->>DB: create pending ticket
-    API-->>App: ticket id
-    App->>MAX: show rewarded ad (custom data = ticket id)
-    MAX->>API: reward callback (signed, ticket id)
-    API->>DB: mark ticket rewarded, insert entitlement
-    App->>API: GET /episodes/:id/playback
-    API-->>App: signed URL
+    App->>API: POST /ads/reward-ticket (episode id, idempotency key, local date)
+    API->>DB: if under the daily cap, insert a bonus-coin ledger entry
+    API-->>App: coins granted, episode still locked
+    App->>MAX: show rewarded ad
+    MAX->>API: reward callback (signed)
+    API->>DB: same bonus-coin grant, no entitlement
 ```
 
-The episode unlocks only when the ad network confirms the reward to the server. A callback that arrives twice for the same ticket is ignored.
+A completed rewarded ad adds bonus coins. It does not unlock the episode. The viewer spends coins, or uses VIP, and only then does `GET /episodes/:id/playback` return a signed URL. The server counts grants for the local day and stops at the cap in `lib/rewards.ts`. The same idempotency key does not grant twice. AppLovin MAX is the planned callback. The route `POST /webhooks/applovin-reward` is not connected, and the app uses the 25-second placeholder until it is.
 
 ### 8.5 Publish a series (PRD flow 5)
 
@@ -386,12 +384,12 @@ When the episode asset is registered, the admin writes an `asset_provenance` row
 
 ## 9. Security, privacy, and compliance
 
-- **The server grants everything.** Coins, entitlements, and VIP are decided on the server when the API URL is set. The app only displays results. There is no rewarded-ad cap until the UA owner sets one. Points and skin ownership are Post-MVP (section 15).
+- **The server grants everything.** Coins, entitlements, and VIP are decided on the server when the API URL is set. The app only displays results. A rewarded ad grants bonus coins up to the daily cap and does not write an entitlement. There is no points balance. Skin ownership is not in this version (section 15).
 - **Signed video URLs.** Locked episodes get a short-lived signed Mux playback URL only after the entitlement check. DRM (FairPlay and Widevine) only if a future distribution partner requires it.
 - **Webhooks are verified** by signature or shared secret before anything is written.
 - **Idempotency** on every money-moving request and webhook, so a purchase is never counted twice.
 - **Rate limits** on auth, unlock, and companion replies, to stop scripts and abuse.
-- **Rewarded ads have no daily cap.** The UA owner will define one later, if one is needed. Until then the server does not count or block ad unlocks.
+- **Rewarded ads are capped per local day.** The cap and the coins per ad are in `lib/rewards.ts`. The server counts ledger entries whose reason is `ad` and refuses another grant until the next local day. The grant does not unlock the episode.
 - **Account deletion** (`DELETE /me`) removes personal data and keeps anonymized financial records as the law requires.
 - **Consent:** App Tracking Transparency on iOS before AppsFlyer or ad tracking identifiers are used, a consent screen (Google UMP) for GDPR regions, and an age gate (PRD section 11).
 - **Secrets** live in Vercel environment variables, separate for development, preview, and production.
@@ -459,7 +457,7 @@ MVP phases, then Post-MVP. This matches PRD section 13. Months are cumulative fr
 
 **To re-estimate.** This estimate was made before rewarded ads, attribution, and push were added to the MVP. Production pace is the main dependency for launch. M2 includes waiting for series from Daniel and Ella.
 
-Where the new MVP work sits inside the old phase names: consent, the age gate, and AppLovin sit in M1, because the paywall offers an ad and ads need consent before they can run. AppsFlyer and basic push sit in M2, and they reuse the consent screens from M1. That placement is a planning choice so the paywall can ship with all three unlock methods. The month numbers were not rebuilt around it.
+Where the new MVP work sits inside the old phase names: consent, the age gate, and AppLovin sit in M1, because the paywall offers an ad and ads need consent before they can run. AppsFlyer and basic push sit in M2, and they reuse the consent screens from M1. The paywall unlocks with coins or VIP. The ad adds bonus coins. The month numbers were not rebuilt around it.
 
 | Phase           | Cumulative months (optimistic / expected / pessimistic) | Backend and infrastructure work                                                                                                                                                                                                                                                                 |
 | --------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -32,6 +32,7 @@ import {
 import { ensureGuest, replaceToken } from '@/lib/session';
 
 const walletKey = 'dramalama.wallet';
+const ageGate = 16;
 export { welcomeCoins };
 export const commentPoints = 5;
 export const likePoints = 2;
@@ -101,6 +102,7 @@ type WalletState = {
   commentSeriesRewarded: number;
   ageConfirmed: boolean;
   ageBlocked: boolean;
+  ageGate?: number;
   celebration?: string;
 };
 
@@ -264,6 +266,7 @@ function initialState(): WalletState {
     commentSeriesRewarded: 0,
     ageConfirmed: false,
     ageBlocked: false,
+    ageGate: undefined,
   };
 }
 
@@ -309,8 +312,9 @@ function readState(raw: string | null): WalletState | undefined {
         : [],
       commentSeriesRewarded:
         typeof parsed.commentSeriesRewarded === 'number' ? parsed.commentSeriesRewarded : 0,
-      ageConfirmed: parsed.ageConfirmed ?? true,
-      ageBlocked: parsed.ageBlocked ?? false,
+      ageConfirmed: parsed.ageGate === ageGate && parsed.ageConfirmed === true,
+      ageBlocked: parsed.ageGate === ageGate ? false : (parsed.ageBlocked ?? false),
+      ageGate: parsed.ageGate === ageGate ? ageGate : undefined,
       displayName: typeof parsed.displayName === 'string' ? parsed.displayName : 'Guest viewer',
       email: typeof parsed.email === 'string' ? parsed.email : '',
       avatarColor: typeof parsed.avatarColor === 'string' ? parsed.avatarColor : avatarColors[0],
@@ -369,6 +373,9 @@ export function WalletProvider({ children }: { children: ReactNode }) {
             avatarColor: parsed.avatarColor,
             personalization: parsed.personalization,
             captions: parsed.captions,
+            ageConfirmed: parsed.ageGate === ageGate && parsed.ageConfirmed === true,
+            ageBlocked: parsed.ageGate === ageGate ? false : parsed.ageBlocked,
+            ageGate: parsed.ageGate === ageGate ? ageGate : undefined,
           };
           stateRef.current = next;
           setState(next);
@@ -440,7 +447,8 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       displayName: me.body.displayName,
       email: me.body.email,
       providers: me.body.providers,
-      ageConfirmed: me.body.ageConfirmed,
+      ageConfirmed: current.ageGate === ageGate && me.body.ageConfirmed,
+      ageGate: current.ageGate,
       matureFilter: me.body.matureFilter,
       autoUnlock: me.body.autoUnlock,
       notifications: me.body.notificationsEnabled,
@@ -1080,7 +1088,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   const confirmAge = useCallback(() => {
-    commit({ ...stateRef.current, ageConfirmed: true, ageBlocked: false });
+    commit({ ...stateRef.current, ageConfirmed: true, ageBlocked: false, ageGate });
     if (apiEnabled) void api('/me', { method: 'PATCH', body: JSON.stringify({ ageConfirmed: true }) });
   }, [commit]);
 

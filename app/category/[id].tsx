@@ -11,7 +11,7 @@ import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
 import { goBack, openCategory, openSearch, openSeries } from '@/lib/nav';
-import { formatCount, seriesCount } from '@/lib/time';
+import { seriesCount } from '@/lib/time';
 
 const sorts = [
   { id: 'popular', label: 'Popular', compare: (a: Series, b: Series) => b.views - a.views },
@@ -126,12 +126,6 @@ export default function CategoryScreen() {
                   <Text style={styles.cardTitle} numberOfLines={1}>
                     {show.title}
                   </Text>
-                  <View style={styles.cardMeta}>
-                    <Icon name="star" size={11} color={colors.gold} />
-                    <Text style={styles.cardMetaText}>
-                      {show.rating.toFixed(1)} · {formatCount(show.views)}
-                    </Text>
-                  </View>
                 </Pressable>
               ))
             : null}
@@ -254,16 +248,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     marginTop: 7,
-  },
-  cardMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 2,
-  },
-  cardMetaText: {
-    color: colors.muted,
-    fontSize: 12,
   },
   moreTitle: {
     color: colors.text,

@@ -32,9 +32,9 @@ export function AppGates({ children }: { children: ReactNode }) {
   if (wallet.ready && wallet.ageBlocked) {
     return (
       <View style={styles.blocked}>
-        <Text style={styles.blockedTitle}>DramaLama is for viewers 13 and older.</Text>
+        <Text style={styles.blockedTitle}>DramaLama is for people aged 16 and over.</Text>
         <Pressable onPress={wallet.confirmAge} style={styles.primary}>
-          <Text style={styles.primaryText}>I am 13 or older</Text>
+          <Text style={styles.primaryText}>I am 16 or older</Text>
         </Pressable>
       </View>
     );
@@ -47,12 +47,12 @@ export function AppGates({ children }: { children: ReactNode }) {
         <View style={styles.scrim}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Before you watch</Text>
-            <Text style={styles.cardBody}>DramaLama is for viewers 13 and older.</Text>
+            <Text style={styles.cardBody}>DramaLama is for people aged 16 and over. By continuing, you confirm that you're 16 or older.</Text>
             <Pressable onPress={wallet.confirmAge} style={styles.primary}>
-              <Text style={styles.primaryText}>I am 13 or older</Text>
+              <Text style={styles.primaryText}>I am 16 or older</Text>
             </Pressable>
             <Pressable onPress={wallet.blockAge} style={styles.secondary}>
-              <Text style={styles.secondaryText}>I am under 13</Text>
+              <Text style={styles.secondaryText}>I am under 16</Text>
             </Pressable>
           </View>
         </View>

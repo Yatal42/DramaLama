@@ -11,6 +11,7 @@ const dayBody = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional(),
+  offsetMinutes: z.number().int().min(-840).max(840).optional(),
 });
 
 export const rewardRoutes = new Hono();
@@ -24,7 +25,9 @@ rewardRoutes.post('/me/checkin', async (c) => {
 rewardRoutes.post('/me/missions/:id/claim', async (c) => {
   const user = await requireUser(c.req.header('authorization'), c.req.raw.headers);
   const body = await readBody(c, dayBody, 'Mission claim was not valid.');
-  return c.json(await claimMission(user.id, c.req.param('id'), resolvePlayDate(body.localDate)));
+  return c.json(
+    await claimMission(user.id, c.req.param('id'), resolvePlayDate(body.localDate), body.offsetMinutes ?? 0),
+  );
 });
 
 rewardRoutes.post('/me/welcome/dismiss', async (c) => {

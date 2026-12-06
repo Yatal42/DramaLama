@@ -1,8 +1,8 @@
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, gte, lt, or } from 'drizzle-orm';
 
 import { checkInPayout, episodeFinishCoins, missionReward } from '../../../lib/rewards';
 import { getDatabase } from '../db/client';
-import { checkins, episodes, ledgerEntries, ownedSkins, wallets } from '../db/schema';
+import { checkins, episodes, ledgerEntries, ownedSkins, wallets, watchProgress } from '../db/schema';
 import { HttpError } from './errors';
 import { newId } from './ids';
 import { grantBonus } from './money';
@@ -166,19 +166,61 @@ export async function checkIn(userId: string, localDate: string) {
   }
 }
 
-export async function claimMission(userId: string, missionId: string, localDate: string) {
+function localDayBounds(localDate: string, offsetMinutes: number) {
+  const [year, month, day] = localDate.split('-').map(Number);
+  const startMs = Date.UTC(year, month - 1, day) + offsetMinutes * 60_000;
+  return { start: new Date(startMs), end: new Date(startMs + 24 * 60 * 60 * 1000) };
+}
+
+async function missionGoalMet(
+  tx: Tx,
+  userId: string,
+  missionId: string,
+  localDate: string,
+  offsetMinutes: number,
+) {
+  if (missionId === 'comment') return true;
+  if (missionId === 'checkin') {
+    const [row] = await tx
+      .select({ localDate: checkins.localDate })
+      .from(checkins)
+      .where(and(eq(checkins.userId, userId), eq(checkins.localDate, localDate)));
+    return row != null;
+  }
+  if (missionId === 'series') {
+    const { start, end } = localDayBounds(localDate, offsetMinutes);
+    const rows = await tx
+      .select({ seriesId: watchProgress.seriesId })
+      .from(watchProgress)
+      .where(
+        and(eq(watchProgress.userId, userId), gte(watchProgress.updatedAt, start), lt(watchProgress.updatedAt, end)),
+      );
+    return new Set(rows.map((row) => row.seriesId)).size >= 2;
+  }
+  return false;
+}
+
+export async function claimMission(userId: string, missionId: string, localDate: string, offsetMinutes = 0) {
   const reward = missionReward(missionId);
   if (reward == null) throw new HttpError(404, 'not_found', 'That mission is not available.');
   const { db } = await getDatabase();
+  const idempotencyKey = `mission:${userId}:${missionId}:${localDate}`;
   try {
     return await db.transaction(async (tx) => {
       const [wallet] = await tx.select().from(wallets).where(eq(wallets.userId, userId)).for('update');
       if (!wallet) throw new HttpError(409, 'wallet_missing', 'Wallet is missing.');
+      const [existing] = await tx
+        .select({ id: ledgerEntries.id })
+        .from(ledgerEntries)
+        .where(eq(ledgerEntries.idempotencyKey, idempotencyKey));
+      if (!existing && !(await missionGoalMet(tx, userId, missionId, localDate, offsetMinutes))) {
+        throw new HttpError(409, 'mission_not_ready', 'Finish that mission before claiming it.');
+      }
       const granted = await grantBonus(tx, wallet, {
         userId,
         amount: reward,
         reason: 'mission',
-        idempotencyKey: `mission:${userId}:${missionId}:${localDate}`,
+        idempotencyKey,
         refType: 'mission',
         refId: missionId,
       });

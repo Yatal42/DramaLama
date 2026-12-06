@@ -17,10 +17,12 @@ import { EpisodeGrid } from '@/components/EpisodeGrid';
 import { Icon } from '@/components/Icon';
 import { BadgeTag, Poster } from '@/components/Poster';
 import { colors, gradients, shadow, spacing } from '@/constants/theme';
+import { useCatalog } from '@/context/Catalog';
 import { useCommunity } from '@/context/Community';
 import { usePlayback } from '@/context/Playback';
-import { useCatalog } from '@/context/Catalog';
+import { useWallet } from '@/context/Wallet';
 import { totalComments } from '@/data/comments';
+import { track } from '@/lib/analytics';
 import { goBack, openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { episodeCoinPrice } from '@/lib/rewards';
 import { formatCount } from '@/lib/time';
@@ -30,14 +32,23 @@ export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { getGenreCategory, getSeries, seriesList } = useCatalog();
   const show = getSeries(id ?? '');
+  const wallet = useWallet();
   const { getProgress, isSaved, toggleSaved } = usePlayback();
   const community = useCommunity();
   const [expanded, setExpanded] = useState(false);
   const scroller = useRef<ScrollViewInstance>(null);
+  const viewedSeries = useRef('');
+  const seriesId = show?.id ?? '';
 
   useEffect(() => {
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [id]);
+
+  useEffect(() => {
+    if (!seriesId || viewedSeries.current === seriesId) return;
+    viewedSeries.current = seriesId;
+    track('series_view', { series_id: seriesId, customerId: wallet.customerId });
+  }, [seriesId, wallet.customerId]);
 
   if (!show) {
     return (
@@ -140,7 +151,10 @@ export default function SeriesScreen() {
               </LinearGradient>
             </Pressable>
             <Pressable
-              onPress={() => toggleSaved(show.id)}
+              onPress={() => {
+                if (!saved) track('save', { series_id: show.id, customerId: wallet.customerId });
+                toggleSaved(show.id);
+              }}
               style={({ pressed }) => [styles.save, pressed && styles.pressed]}>
               <Icon
                 name={saved ? 'bookmarkFill' : 'bookmark'}

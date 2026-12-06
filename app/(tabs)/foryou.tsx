@@ -11,6 +11,7 @@ import { useCatalog } from '@/context/Catalog';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
+import { track } from '@/lib/analytics';
 import { openEpisode } from '@/lib/nav';
 import { nextPlayableEpisode } from '@/lib/nextPreload';
 import { preloadUnlockedEpisode } from '@/lib/preloadPlayback';
@@ -30,6 +31,7 @@ export default function ForYouScreen() {
   const wallet = useWallet();
   const { markProgress } = usePlayback();
   const playhead = useRef({ seriesId: '', episodeId: '', positionSec: 0 });
+  const customerIdRef = useRef(wallet.customerId);
   const { hideMature, trending } = useCatalog();
   const feed = useMemo(
     () => orderForYou(hideMature(trending, wallet.matureFilter)),
@@ -53,6 +55,10 @@ export default function ForYouScreen() {
   });
 
   useEffect(() => {
+    customerIdRef.current = wallet.customerId;
+  }, [wallet.customerId]);
+
+  useEffect(() => {
     const episode = upcoming?.episodes[0];
     if (!focused || !episode) return;
     preloadUnlockedEpisode(episode.id, episode.videoUrl, true);
@@ -71,7 +77,13 @@ export default function ForYouScreen() {
   useFocusEffect(
     useCallback(() => {
       setFocused(true);
-      return () => setFocused(false);
+      const handle = setTimeout(() => {
+        track('feed_view', { customerId: customerIdRef.current });
+      }, 0);
+      return () => {
+        clearTimeout(handle);
+        setFocused(false);
+      };
     }, [setFocused]),
   );
 
@@ -96,6 +108,7 @@ export default function ForYouScreen() {
             <ShortPage
               show={item}
               episode={item.episodes[0]}
+              customerId={wallet.customerId}
               height={height}
               near={Math.abs(itemIndex - safeIndex) <= 1}
               active={focused && !sheetShow && itemIndex === safeIndex}

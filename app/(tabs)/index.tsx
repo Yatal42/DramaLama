@@ -21,6 +21,7 @@ import { useCatalog } from '@/context/Catalog';
 import { usePlayback } from '@/context/Playback';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
+import { track } from '@/lib/analytics';
 import { recommendedSeries, seriesIdFromEpisode } from '@/lib/recommend';
 import { openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
 import { formatCount } from '@/lib/time';
@@ -249,7 +250,7 @@ export default function HomeScreen() {
 }
 
 function HeroCarousel({ width }: { width: number }) {
-  const { matureFilter } = useWallet();
+  const { customerId, matureFilter } = useWallet();
   const { featured, hideMature } = useCatalog();
   const slides = hideMature(featured, matureFilter);
   const { getProgress, isSaved, toggleSaved } = usePlayback();
@@ -330,7 +331,10 @@ function HeroCarousel({ width }: { width: number }) {
                         </LinearGradient>
                       </Pressable>
                       <Pressable
-                        onPress={() => toggleSaved(item.id)}
+                        onPress={() => {
+                          if (!saved) track('save', { series_id: item.id, customerId });
+                          toggleSaved(item.id);
+                        }}
                         style={({ pressed }) => [styles.heroSave, pressed && styles.pressed]}>
                         <Icon
                           name={saved ? 'bookmarkFill' : 'bookmark'}

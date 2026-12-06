@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -19,6 +19,7 @@ import { colors, spacing } from '@/constants/theme';
 import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
+import { track } from '@/lib/analytics';
 import { openSeries } from '@/lib/nav';
 import { formatCount, resultCount } from '@/lib/time';
 import { useRecentSearches } from '@/lib/useRecentSearches';
@@ -61,6 +62,22 @@ export default function SearchScreen() {
   ).slice(0, 6);
   const tileWidth = width > 0 ? (width - spacing.screen * 2 - spacing.gap) / 2 : 0;
   const searching = query.trim().length > 0;
+  const reportedQuery = useRef('');
+
+  useEffect(() => {
+    const value = query.trim();
+    if (!value) {
+      reportedQuery.current = '';
+      return;
+    }
+    if (reportedQuery.current === value) return;
+    reportedQuery.current = value;
+    track('search', {
+      query: value,
+      result_count: filtered.length,
+      customerId: wallet.customerId,
+    });
+  }, [filtered.length, query, wallet.customerId]);
 
   function runSearch(value: string) {
     setQuery(value);
@@ -72,6 +89,12 @@ export default function SearchScreen() {
 
   function pick(show: Series) {
     addRecent(query);
+    track('search', {
+      query: query.trim(),
+      result_count: filtered.length,
+      series_id: show.id,
+      customerId: wallet.customerId,
+    });
     openSeries(show.id);
   }
 

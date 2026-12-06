@@ -13,5 +13,9 @@ export function posterSource(show: { id: string; poster: string }): ImageSourceP
 export function posterUri(show: { id: string; poster: string }) {
   const local = localPosters[show.id];
   if (!local) return show.poster;
-  return Image.resolveAssetSource(local).uri;
+  if (typeof local === 'string') return local;
+  if (typeof local === 'object' && 'uri' in local && typeof local.uri === 'string') return local.uri;
+  const resolve = Image.resolveAssetSource;
+  if (typeof resolve !== 'function') return show.poster;
+  return resolve(local).uri || show.poster;
 }

@@ -1,9 +1,9 @@
 import type { ImageSourcePropType } from 'react-native';
 
 const localPosters: Record<string, ImageSourcePropType> = {
-  'ten-thousand-dollar-bet': require('@/assets/posters/ten-thousand-dollar-bet.jpg'),
+  'ten-thousand-dollar-bet': require('@/assets/posters/ten-thousand-dollar-bet.jpeg'),
   'stolen-by-the-outlaw-elf': require('@/assets/posters/stolen-by-the-outlaw-elf.jpg'),
-  'better-than-him': require('@/assets/posters/better-than-him.jpg'),
+  'better-than-him': require('@/assets/posters/better-than-him.jpeg'),
 };
 
 export function posterSource(show: { id: string; poster: string }): ImageSourcePropType {

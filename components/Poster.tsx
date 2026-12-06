@@ -2,10 +2,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Icon } from '@/components/Icon';
 import { colors, gradients } from '@/constants/theme';
 import type { Badge, Series } from '@/data/catalog';
-import { formatCount } from '@/lib/time';
+import { posterSource } from '@/lib/posters';
 
 type PosterProps = {
   show: Series;
@@ -34,21 +33,21 @@ export function Poster({
 }: PosterProps) {
   return (
     <View style={[styles.poster, { borderRadius: radius, backgroundColor: show.accent }, style]}>
-      <Image source={{ uri: show.poster }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Image
+        source={posterSource(show)}
+        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+        resizeMode="cover"
+      />
       {fade ? (
         <LinearGradient
           colors={gradients.posterFade}
-          locations={[0.45, 0.72, 1]}
+          locations={[0.62, 0.84, 1]}
           style={StyleSheet.absoluteFill}
         />
       ) : null}
       {showBadge && show.badge ? <BadgeTag badge={show.badge} /> : null}
       {showMeta ? (
         <View style={styles.meta}>
-          <View style={styles.metaItem}>
-            <Icon name="eye" size={11} color={colors.text} />
-            <Text style={styles.metaText}>{formatCount(show.views)}</Text>
-          </View>
           <Text style={styles.metaText}>{show.episodes.length} eps</Text>
         </View>
       ) : null}
@@ -101,11 +100,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
   },
   metaText: {
     color: colors.text,

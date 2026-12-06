@@ -13,6 +13,7 @@ import type { Episode, Series } from '@/data/catalog';
 import { totalComments } from '@/data/comments';
 import { apiEnabled } from '@/lib/apiConfig';
 import { openingStill } from '@/lib/openingStill';
+import { posterUri } from '@/lib/posters';
 import { loadPlaybackUrl, peekPlaybackUrl } from '@/lib/preloadPlayback';
 
 type ShortPageProps = {
@@ -59,7 +60,7 @@ function usePlaybackSource(episodeId: string, fallback: string, enabled: boolean
 
 export function ShortPage(props: ShortPageProps) {
   const source = usePlaybackSource(props.episode.id, props.episode.videoUrl, props.near && !props.locked);
-  const still = openingStill({ episodePoster: props.episode.poster, seriesPoster: props.show.poster });
+  const still = openingStill({ episodePoster: props.episode.poster, seriesPoster: posterUri(props.show) });
   if (!props.near || props.locked || !source) {
     return (
       <View style={[styles.page, { height: props.height, backgroundColor: props.show.accent }]}>

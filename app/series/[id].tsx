@@ -22,6 +22,7 @@ import { usePlayback } from '@/context/Playback';
 import { useCatalog } from '@/context/Catalog';
 import { totalComments } from '@/data/comments';
 import { goBack, openCategory, openEpisode, openSearch, openSeries, resumeEpisode } from '@/lib/nav';
+import { posterSource } from '@/lib/posters';
 import { episodeCoinPrice } from '@/lib/rewards';
 import { formatCount } from '@/lib/time';
 
@@ -70,8 +71,8 @@ export default function SeriesScreen() {
         showsVerticalScrollIndicator={false}>
         <View style={{ height: backdropHeight }}>
           <Image
-            source={{ uri: show.poster }}
-            style={StyleSheet.absoluteFill}
+            source={posterSource(show)}
+            style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
             resizeMode="cover"
             blurRadius={18}
           />
@@ -91,11 +92,6 @@ export default function SeriesScreen() {
             <View style={styles.headlineCopy}>
               {show.badge ? <BadgeTag badge={show.badge} style={styles.badge} /> : null}
               <Text style={styles.title}>{show.title}</Text>
-              <View style={styles.stats}>
-                <Stat icon="star" color={colors.gold} label={show.rating.toFixed(1)} />
-                <Stat icon="eye" label={formatCount(show.views)} />
-                <Stat icon="heartFill" color={colors.accent} label={formatCount(show.likes)} />
-              </View>
               <Text style={styles.metaLine}>
                 {show.genre} · {show.episodes.length} episodes · Complete
               </Text>
@@ -203,23 +199,6 @@ export default function SeriesScreen() {
   );
 }
 
-function Stat({
-  icon,
-  label,
-  color = colors.text,
-}: {
-  icon: 'star' | 'eye' | 'heartFill';
-  label: string;
-  color?: string;
-}) {
-  return (
-    <View style={styles.stat}>
-      <Icon name={icon} size={13} color={color} />
-      <Text style={styles.statText}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
@@ -264,21 +243,6 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontWeight: '900',
     letterSpacing: -0.6,
-  },
-  stats: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  stat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  statText: {
-    color: colors.text,
-    fontSize: 13,
-    fontWeight: '700',
   },
   metaLine: {
     color: colors.muted,

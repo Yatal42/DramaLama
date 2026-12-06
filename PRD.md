@@ -2,11 +2,13 @@
 
 ## 1. Summary
 
-DramaLama is a game-like retention product. The content is vertical, short-episode drama (1–3 minutes per episode, 20–100 episodes per series). Viewers swipe through episodes full-screen. Revenue comes from people staying in the app and watching ads, and from a VIP subscription where that purchase exists. The companion is a primary pillar, not a side widget: one friend she shapes and talks to, and a reason to come back after a series ends (section 6.13). The chat is never sold.
+DramaLama is a game-like retention product. The content is vertical, short-episode drama (1–3 minutes per episode, 20–100 episodes per series). Viewers swipe through episodes full-screen. The companion is a primary pillar, not a side widget: one friend she shapes and talks to, and a reason to come back after a series ends (section 6.13). The chat is never sold.
 
-Coins are the currency that opens a locked episode, and a viewer can earn them inside the app. Paid coins and bonus coins both pay the 10-coin price. Paid coins are spent first. Bonus coins come from the welcome gift, the first comment on a series, check-in, missions, finishing an episode, and a rewarded ad, and the ad grants are capped per day (section 6.3). In the current catalog the first episode of each series is free. Each later episode costs 10 coins or a VIP subscription. The current amounts, the daily ad cap, and the bonus expiry length are in `lib/rewards.ts`. אחראית גיימיפיקציה sets those numbers. Cosmetic looks are not for sale in the app (section 6.12).
+On 2026-12-06 marketing published dramalama.tv. The free card on that page is a free start: "Hooked in 60 seconds. Start any series free." (section 6.14). Ads play for a viewer without VIP. Exclusive scenes play only with VIP. Coin packs, the 10-coin price on a later episode, and the paywall are still what the prototype does (section 6.3). Whether that coin gate stays after the free start is for אחראית גיימיפיקציה on 2026-12-07. Cosmetic looks are not for sale in the app (section 6.12).
 
 Launch market is international, English-first. We produce our own vertical micro-dramas in-house with an AI production pipeline (reference-based video models such as Kling, Veo 3.1, and Seedance 2.0). The production pipeline is owned by Daniel and Ella, not by the app team. The launch catalog is about 20 series (Daniel's estimate from the team meeting on 2026-11-10, and it could be fewer).
+
+The same page also promises a community vote that decides the next season, a fan community, collectibles, and waitlist referral rewards (section 6.14). Those are recorded. The vote, the community, and the age on the privacy policy stay Open. The free-start decision does not decide them.
 
 ## 2. Background and problem
 
@@ -20,6 +22,8 @@ Launch market is international, English-first. We produce our own vertical micro
 
 - Vertical short drama is a fast-growing category, led by apps from China-based studios expanding to English-speaking markets. The format has proven that viewers will pay per episode for cliffhanger-driven stories.
 - We produce episodes in-house, quickly and at low cost, with the AI pipeline. Drop-off data then decides which series continue: series that hold viewers get more episodes, and series that do not, stop. That production speed and that data loop are the advantage.
+
+**Open (2026-12-06):** dramalama.tv says the community vote decides which story gets the next season (section 6.14). This section still says drop-off data decides. Both are recorded. Neither replaces the other until that item is decided.
 
 ### Competitors
 
@@ -39,6 +43,8 @@ The companion and earnable coins are in the app. Personalization as the discover
 - **Coins a viewer can earn:** welcome coins, comment coins, check-in, missions, and a capped rewarded ad all add bonus coins (section 6.3). After those coins are spent, the next locked episode needs more bonus coins or VIP.
 - **A reason to open the app again:** the companion stays, and Profile has a daily check-in and three daily missions. The reward is bonus coins (section 6.3).
 
+**Promised on dramalama.tv and not in the app (section 6.14):** the series are free to watch, her vote decides who gets season 2, she talks with other fans, and she earns collectibles by watching, voting, and inviting friends. A Founding Fan badge goes only to people who join the waitlist before launch.
+
 **Not shipped** (kept from the earlier product direction):
 
 - **Personalized discovery as a launch system:** a taste quiz and a Recommended row exist in the app and grant nothing. Treating that profile as the discovery system is still later (section 6.10).
@@ -50,8 +56,8 @@ The companion and earnable coins are in the app. Personalization as the discover
 ### Goals (MVP)
 
 - Make the first episode start within 2 seconds of opening a series or the For You feed.
-- Keep viewers watching through a series with auto-advance, cliffhanger paywalls, and resume-anywhere.
-- Monetize by keeping people in the app. The revenue model relies on ads, plus VIP where that subscription exists. Coins unlock episodes, and a viewer can earn coins without a purchase (section 6.3).
+- Keep viewers watching through a series with auto-advance and resume-anywhere. The free card is a free start, not a free series (section 6.3). The prototype still opens a coin paywall on a later episode.
+- Ads play for a viewer without VIP. Exclusive scenes play only with VIP (section 6.3). Whether a normal episode after the start still costs coins is for אחראית גיימיפיקציה on 2026-12-07.
 - Give her one companion she can talk to and shape, so there is a friend to come back to. The chat is never sold (section 6.13).
 - Give the content team a self-serve admin to upload and publish in-house series, including provenance for each AI-generated asset, without engineering help.
 - Sync watch progress, saves, likes, and the wallet across devices.
@@ -61,11 +67,12 @@ The companion and earnable coins are in the app. Personalization as the discover
 
 - Personalize discovery: Home, search, and recommendations adapt to what each viewer likes.
 - Let אחראית גיימיפיקציה add a skin shop. The chat stays free. That shop is not in the app, and the daily earn loop does not mint a separate points balance for it (section 6.12).
-- Store comments on the server and moderate them. The comment sheet and the silent coin grant are already in the app (sections 6.3 and 6.11).
+- Store comments on the server and moderate them. The comment sheet and the silent coin grant are already in the app (sections 6.3 and 6.11). The public site also promises a community fans share with each other (section 6.14).
+- Keep the other promises on dramalama.tv (section 6.14): a vote that can decide the next season, collectibles, and the waitlist referral rewards (Founding Fan badge, a free week of VIP for 3 friends, a mystery reward for 10). The free start, ads for non-subscribers, and exclusive scenes for subscribers are already decided (section 6.3).
 
 ### Non-goals (MVP)
 
-- User-generated content or creator uploads.
+- User-generated content or creator uploads. A story idea submitted on the dramalama.tv vote form is an idea the team may use (section 6.14). It is not an upload into the app.
 - A server comment store and a moderation queue. The on-device comment sheet is in the app (section 6.11).
 - A cosmetic shop and real-money looks (section 6.12). Daily check-in and missions are in the app. Their reward is bonus coins (section 6.3).
 - A cash-out or a blockchain.
@@ -82,9 +89,13 @@ The companion and earnable coins are in the app. Personalization as the discover
 
 **Open (not decided, 2026-11-11):** target audience and genre fit. The description below is the current PRD target. The first series, Wake Protocol, is sci-fi.
 
+dramalama.tv states the audience directly: made for women, by women. The shows are written, produced, and run by women, for women. The heroines win: no damsels in distress, and she gets the last word. The public catalog on that page is romance (section 6.14), which matches the tropes below more closely than Wake Protocol does.
+
 - **Primary:** 25–45, mostly women, mobile-only viewers who watch in short sessions (commute, breaks, before sleep) and enjoy romance, revenge, CEO, and werewolf tropes.
 - **Secondary:** binge viewers who finish a series in one or two sittings and are the main payers.
 - Both groups get the companion and a daily check-in in the app. Check-in grants bonus coins (section 6.3). A cosmetic shop is not in the app. The companion addresses her directly (section 6.13). The primary audience is women.
+
+DramaLama is for people aged 16 and over. The app age gate asks viewers to confirm they are 16 or older before the welcome gift (sections 5 and 11). The site privacy policy uses the same age.
 
 ## 5. What exists today (prototype)
 
@@ -96,7 +107,7 @@ Built in Expo SDK 58 with Expo Router:
 - Series page: stats, tags, expandable synopsis, numbered episode grid with watched, current, and locked states. The line under the title says how many episodes are free, then 10 coins.
 - Library tab: Continue watching with progress, and My list (saved series).
 - Profile tab: customer ID with copy, coin balance, VIP status, the companion ("Your friend"), and a card titled "Earn coins". That card is daily check-in and three missions. They grant bonus coins. There is no 0/10 counter. Looks is a row that says "Not in this version".
-- Account screens: edit name, email, and avatar color; link Apple, Google, or email; settings for auto-unlock, notifications, captions, the mature filter, personalization, language, restore, privacy, sign out, and delete account. An age gate asks viewers to confirm they are 13 or older before the welcome gift. With an API URL, profile fields and those settings sync. Store billing does not.
+- Account screens: edit name, email, and avatar color; link Apple, Google, or email; settings for auto-unlock, notifications, captions, the mature filter, personalization, language, restore, privacy, sign out, and delete account. An age gate asks viewers to confirm they are 16 or older before the welcome gift. With an API URL, profile fields and those settings sync. Store billing does not.
 - Store screen: coin packs and VIP plans with sample prices. With no API, a demo purchase grants coins or VIP on the device. With an API, the button does not grant them until a store receipt arrives. It does not sell cosmetics.
 - Welcome gift, episode price, comment coins, and the ad placeholder: section 6.3. The welcome popup is Hebrew. The rest of the UI is English and left-to-right.
 - Episode comments: a sheet over the playing video, top and newest, reply one level, report, block, and a profanity filter. Seed comments plus the viewer's own comments stay on the device. Posting shows "Comment posted." It does not say that coins were added (section 6.3).
@@ -108,13 +119,15 @@ The earn loop grants bonus coins (section 6.3). Paid coins are spent first. Bonu
 
 Client-side search and categories (section 6.7) are in place.
 
-**Still not connected:** real Sign in with Apple or Google, RevenueCat purchases, an ad network (the 25-second countdown is a placeholder), install attribution, admin, and push. Search runs on the bundled catalog. Client-side search over the catalog from the API is enough for the launch catalog, so server-side search is later. The taste quiz grants nothing. The skin shop is not a screen.
+**Still not connected:** real Sign in with Apple or Google, RevenueCat purchases, an ad network (the 25-second countdown is a placeholder), install attribution, admin, and push. Search runs on the bundled catalog. Client-side search over the catalog from the API is enough for the launch catalog, so server-side search is later. The taste quiz grants nothing. The skin shop is not a screen. The promises on dramalama.tv are not in the app: a season vote, a shared community, collectibles, referral rewards, and playback that matches "free to watch" (section 6.14). The three series named on the site are in the catalog. Their public synopses are not.
 
 ## 6. Scope
 
 Subsections marked **MVP** are in the first release. Subsections marked **Post-MVP** are kept so that work is not lost; they are not in the first release. Items marked **Open** are not decided.
 
 The launch catalog is about 20 series (Daniel's estimate from the team meeting on 2026-11-10, and it could be fewer). **Open:** launch with the first 10 episodes of each series and continue only the series that perform. That proposal is not decided.
+
+**Open (2026-12-06):** dramalama.tv says the most-voted stories get the next season (section 6.14). The drop-off proposal in the previous paragraph is a separate open question.
 
 Content is produced in-house. The production pipeline is owned by Daniel and Ella, not by the app team.
 
@@ -133,16 +146,34 @@ Content is produced in-house. The production pipeline is owned by Daniel and Ell
 - Server-side sync of watch progress, saved list, likes, coin balance, and entitlements across devices.
 - Account deletion from inside the app (required by the App Store).
 
-### 6.3 Monetization (MVP)
+### 6.3 Monetization
 
-- **Free episodes:** the first N episodes of each series are free, set per series. In the current catalog N is 1. The database default, if a series does not set it, is 5.
+**Decided (2026-12-06).** The free card means a free start. The line on dramalama.tv is "Hooked in 60 seconds. Start any series free." A viewer can start any series without paying. That is not a promise that every later episode is free.
+
+Ads play for a viewer who has no VIP. A subscriber does not get those ads.
+
+Exclusive scenes play only with VIP. A viewer without VIP does not get them. Which scenes are exclusive is not marked in the catalog yet. The companion stays free (section 6.13). The alt text that lists "create your companion" under VIP does not change that.
+
+**Prototype, still in the app.** The bullets below are what the build does today. Episode 1 is free. A later episode costs 10 coins or VIP. There is no exclusive-scene flag, and the only ad is the 25-second countdown on the paywall. Do not add new coin sinks on top of this.
+
+**For אחראית גיימיפיקציה, 2026-12-07.** The free start, the ads, and the exclusive scenes are decided. These are still open:
+
+- After the free start, a normal episode. The prototype charges 10 coins. She has not said that a normal episode stays on coins, and she has not said it plays with ads only. Exclusive scenes are the part that needs VIP.
+- If a normal episode no longer costs coins, coins have nothing to buy. Then the welcome gift, the comment grant, check-in, missions, the rewarded-ad grant, and coin packs have to change or go. If coins stay, she names what they buy.
+- Which scenes are exclusive, and how the catalog marks one. Engineering can gate a marked scene once that mark exists.
+- The companion stays free. Confirm she agrees. Engineering does not paywall the chat from the image alt text.
+- The reward for 10 friends. The page says it is revealed soon and does not name it. No grant is built until she names it.
+- Collectible rules. The page says three things at once: the block is VIP, Founding Fan #001 comes from joining the waitlist, and the other three are earned by watching, voting, and inviting friends. She picks who receives each one, whether one drops on every plot twist, and what counts as a plot twist. #001 has to be grantable to a waitlist email after launch.
+- The free week of VIP: when it starts, whether it stacks, and that it includes ad-free playback plus exclusive scenes.
+
+- **Free episodes:** the first N episodes of each series are free, set per series. In the current catalog N is 1. The database default, if a series does not set it, is 5. The decided free start is this first stretch. It is not the whole series.
 - **Coins:** this is the currency that opens a locked episode. The episode does not play until it is unlocked. One unlock is permanent for that episode on the account. Two balances pay the same price. Paid coins come from coin packs. Bonus coins come from the welcome gift, the first comment on a series, check-in, missions, finishing an episode, and rewarded ads. Coin packs are sold as consumable in-app purchases. The live store is not connected: with an API, the paywall says the receipt has to reach the server before coins or VIP change. There is no points balance in this economy.
 - **Price:** every locked episode costs 10 coins. The paywall, the lock card, and the server deduction all use 10. An unlock spends paid coins first, and spends bonus coins when paid coins are short. In the current catalog the first episode of each series is free (`freeEpisodeCount` is 1 on each series). The database default for a series that does not set a free count is 5. The price does not vary by series.
 - **Bonus expiry:** bonus coins expire. The wallet shows the expiry. The current length is 30 days (`lib/rewards.ts`). ShortMax's terms say a bonus has an expiration date and point to the wallet. They do not publish the length. Welcome coins and comment coins are bonus coins and follow the same expiry.
 - **Welcome coins:** a new account receives 50 bonus coins once. The popup says `היי, ברוך הבא! זכית ב-50 מטבעות` and the button says `קדימה`. It is not limited to organic installs. Existing accounts are not gifted again: the server writes the grant only when the account is created, under one idempotency key, and a wallet already saved on the device without a welcome flag is treated as already welcomed. Dismissing the popup does not remove the coins. The wallet history line is "Welcome gift" on the server and "Welcome coins" on the device when there is no API.
 - **Comment coins:** the first time the viewer posts on a series (a comment or a reply), the app grants 5 bonus coins, once per series, for at most 10 series (50 coins). A repeat post on the same series grants nothing. The cap is internal. Nothing in the UI explains this grant. There is no 0/10 counter and no toast that says coins were added. The only toast is "Comment posted." The balance changes, and the wallet history can show a line titled "Comment". The Profile card titled "Earn coins" is the daily loop in section 6.12. It is not an explanation of this rule.
 - **After the earned coins run out:** the next locked episode still shows the 10-coin button, dimmed. The sheet says a rewarded ad adds bonus coins and a subscription opens every episode (`פרסומת מוסיפה מטבעות בונוס. מנוי פותח את כל הפרקים`). Coin packs stay on the sheet when the balance is short. They do not grant coins until a real receipt exists.
-- **VIP subscription:** weekly, monthly, and yearly plans on the paywall and in the store. While VIP is active, every episode plays and the ad is not required. Removing ads in a live ad network is the intent. The current ad is a countdown, so there is no ad to remove. The store charge is not connected.
+- **VIP subscription:** weekly, monthly, and yearly plans on the paywall and in the store. While VIP is active, every episode in the prototype plays and the ad is not required. Decided (2026-12-06): ads are for a viewer without VIP, and exclusive scenes are for a viewer with VIP. The current ad is a countdown, so there is no ad to remove, and no scene is marked exclusive. The store charge is not connected.
 - **Rewarded ad:** a completed rewarded ad adds bonus coins and does not unlock the episode. The viewer spends coins, or uses VIP, to play it. A daily cap limits how many ad grants a viewer receives. At the cap, the ad action is unavailable until the next local day. The viewer taps `צפו בפרסומת · 25 שניות`. A countdown runs for 25 seconds. It cannot be skipped, and the sheet cannot be dismissed while it runs. At 0, bonus coins are added and the episode stays locked. The current grant is 10 coins, and the current cap is 5 ads per local day (`lib/rewards.ts`). There is no ad network and no ad-ops owner. The countdown is meant to be replaced later by a real rewarded ad. AppLovin MAX remains the planned mediation. It is not integrated.
 - **Paywall moment:** when auto-advance reaches a locked episode, or the viewer taps a locked episode, a bottom sheet offers 10 coins, VIP, or a rewarded ad. The ad adds bonus coins and does not unlock the episode. Locked tiles show a lock icon in the episode grid.
 - **Auto-unlock setting:** if it is on and the balance is at least 10, moving onto the next locked episode spends the coins without opening the sheet.
@@ -261,6 +292,7 @@ The comment sheet is in the app. Comments are not stored on the server.
 
 - Comments stored on the server, and a count that is the same on every device.
 - Moderation in the admin: a report queue, hide or delete, and mute or ban. Report and block in the app only hide that comment or that author on this device. The report alert says a team reviews reports within 24 hours. No queue exists.
+- The community dramalama.tv promises: fans talking to each other about the shows (section 6.14). The sheet in this section is the start of that, on one device.
 
 ### 6.12 Gamification and the skin economy
 
@@ -288,6 +320,8 @@ There is no streak badge on Profile beyond the toast, no leaderboard, no mini-ga
 ### 6.13 Companion
 
 The companion is a primary pillar. She is one friend. The viewer shapes the figure and talks to it. Suggesting a series can happen inside that friendship. It is not the job, and it is not sold. This does not wait on a skin shop (section 6.12). The Looks route is a placeholder.
+
+**Open (2026-12-06):** the dramalama.tv feature image alt text lists "create your companion" as a VIP perk that is coming soon. Exclusive scenes in that same line are decided: they play only with VIP (section 6.3). The visible card does not name the companion. It says a further VIP perk is revealed at launch. This section still keeps the chat free.
 
 **Who it is**
 
@@ -331,6 +365,113 @@ The 3D figure beside the chat uses the saved look. The floating button is a smal
 - Profile has a "Your friend" card and a menu row with the same destination.
 - Chat, advice, and the friendship do not require a purchase.
 
+### 6.14 Public promises on dramalama.tv
+
+Recorded on 2026-12-06 from https://dramalama.tv/, including the page copy, the show cards, the collectible grid, the referral steps, the feature image, that image's alt text, and the privacy policy dated the same day. The page title is "Early Access | Vertical Dramas Made for Women." The app is marked coming soon on the App Store and on Google Play.
+
+Nothing in this section is in the app unless the paragraph says it is. The waitlist forms themselves are live on the site. They are not app screens.
+
+**Positioning**
+
+- "Made for women, by women."
+- "Your vote writes the next season."
+- "Bingeable vertical dramas, free to watch. Vote with the community to keep the story going and bring more seasons to life."
+- Section headline: "Don't just watch. Step inside." The cards under it are free to watch, vote, community, collectibles, and a VIP perk the page has not named.
+- "We're founded and led by women. We make the dramas we always wanted to binge: heroines who win, and a community that decides what happens next."
+- "Written, produced and run by women, for women."
+- "Heroines who win. No damsels in distress. She always gets the last word."
+- "You call the shots. The community votes, and we film what happens next."
+
+**Free to watch**
+
+The site marks this free.
+
+- "Free to watch."
+- "Hooked in 60 seconds. Start any series free." The hook landing inside the first minute is separate from the 2-second first-frame goal (section 3).
+- The three named shows are badged "FREE TO WATCH."
+- The waitlist line "Free to watch · No spam · Unsubscribe anytime" mixes playback with email consent. The spam and unsubscribe lines are the waitlist, not the player.
+
+**Decided (2026-12-06).** "Free to watch" on this card is a free start. A viewer starts any series without paying. Later episodes are not promised free. Ads play for a viewer without VIP. Exclusive scenes play only with VIP (section 6.3). The app still locks a later episode at 10 coins. That coin gate is the prototype, and it is still open for אחראית גיימיפיקציה on 2026-12-07.
+
+**Vote on the story**
+
+The site marks this free. The round on the page is labeled "VOTE · THIS ROUND IS OPEN."
+
+- "Vote on the story. You decide what happens next and who gets season 2."
+- "Pick the series you want continued. The most-voted stories get the next season. Have a different idea? Submit it!"
+- Choices: The $10,000 Bet, Stolen by the Outlaw Elf, Better Than Him, or "I have a different idea," with an optional pitch.
+- Consent on that form: "I accept the Privacy Policy and DramaLama may use any story idea I share."
+- Series 4 is "COMING SOON": "Your vote decides. A brand-new series is on the way. Join early access to be first to watch it."
+
+The vote form is on dramalama.tv. The app has no vote. Section 2 still says drop-off data decides which series continue. **Open:** the vote replaces that loop, the vote is only a pre-launch poll, or both signals are used. A pitch is an idea the team may use. It is not an in-app creator upload (section 3).
+
+**Community**
+
+The site marks this free.
+
+- "Join the community. Ship it. Spill it. Scream about it with other fans."
+
+The on-device comment sheet is not that community (section 6.11). **Open:** server comments are enough, or fans also need a separate place to talk. Social profiles, following, and direct messages stay non-goals (section 3) unless this community needs them.
+
+**Collectibles**
+
+The site labels the block "COLLECTIBLES · COMING SOON" and marks the feature VIP.
+
+- "Collect every moment."
+- "Earn collectibles as you watch, vote and bring friends."
+- "Collect one for every plot twist, from every series."
+- The Founding Fan badge #001 goes only to people who join before launch. "Once the app launches, it's gone for good." The card says "LIMITED · PRE-LAUNCH ONLY."
+
+| # | Name | How it is earned | State on the site |
+| --- | --- | --- | --- |
+| 001 | Founding Fan | Join the waitlist. "Yours when you join the waitlist." | Offered now, pre-launch only |
+| 002 | Series Heroine | Earn by watching | Locked |
+| 003 | The Big Twist | Earn by voting | Locked |
+| 004 | Inner Circle | Earn by inviting friends | Locked |
+
+There is no collectible inventory, no badge on Profile, and no grant tied to a plot twist. These are not the cosmetic looks in section 6.12 and they are not coins. The privacy policy says the waitlist is used "to reserve your Founding Fan badge and any referral rewards." **Open:** whether a collectible is only a badge, and whether #001 has to appear in the app for waitlist accounts after launch.
+
+**VIP perks the page has not named on the card**
+
+- The visible card says "MORE VIP PERKS. SOMETHING BIG IS COMING. Revealed at launch. Waitlist members hear first."
+- The image alt text says "VIP coming soon: create your companion, collectibles and exclusive scenes."
+
+Collectibles are already marked VIP on the visible card. Exclusive scenes are for a viewer with VIP (section 6.3). "Create your companion" disagrees with section 6.13, which keeps the chat free and already includes the creator. **Open:** whether shaping the companion is a VIP perk. Engineering does not paywall the chat from this alt text. The unnamed card ("something big," revealed at launch) is still unnamed.
+
+**Waitlist and referrals**
+
+The site is the early-access list. Each signup form asks for a first name and an email, plus consent to DramaLama news and marketing emails and the Privacy Policy. The page is hosted on Carrd. Brevo stores the list and sends the email. Support is support@dramalama.tv. The privacy policy says those emails are a confirmation, updates, and a launch announcement, and that every email has an unsubscribe link.
+
+- "Get in first. Bring friends, move up."
+- "Subscribe for early access and claim your Founding Fan collectible. After you join, share your invite link: every friend who signs up moves you up the list."
+- Share targets on the page: text message, Facebook, WhatsApp, and X.
+- Step 1, Join, marked instant: Founding Fan badge #001, plus early access to the app.
+- Step 2, 3 friends: "A free week of VIP when the app launches."
+- Step 3, 10 friends: "A mystery reward for our biggest fans," marked "Revealed soon."
+
+The app has no invite link, no waitlist rank, and no grant of a free VIP week. **Open:** the free week is a real VIP entitlement on the account that joined, counted from waitlist referrals, and the mystery reward stays unnamed until the site reveals it. Moving up the list is an order on the waitlist. Section 6.12 still has no leaderboard.
+
+Follow links on the page (TikTok, Instagram, YouTube, Facebook) are for clips, behind-the-scenes, and new seasons. They are the public accounts. They are not an in-app feed. The line under them says the app is coming soon.
+
+**Shows named on the site**
+
+The public cards. The catalog blurbs do not match them yet. In the app the first title is "The Ten Thousand Dollar Bet," and the three synopses are still "Content-team preview." The site says episode 1 premieres in the app. Those episodes are already in the prototype.
+
+| Title on the site | Label | Tropes | Synopsis on the site |
+| --- | --- | --- | --- |
+| The $10,000 Bet | Romantic thriller | Enemies to Lovers, Hidden Identity, Revenge | A fallen heiress hiding under a fake name steals back her family's codes, and gets caught by the heir of the dynasty that ruined her. |
+| Stolen by the Outlaw Elf | Fantasy romance | Runaway Princess, Forced Proximity, Slow Burn | To escape a poisoned blood-bond wedding, an elf princess pays the outlaw hired to deliver her to smuggle her through the Wilds instead. |
+| Better Than Him | K-drama romance | Love Triangle, Slow Burn, Campus Romance | A Paris culinary student keeps cleaning up her boyfriend's messes, until the composed top of the class quietly steps in. |
+| Series 4 | Coming soon | Your vote decides | A brand-new series is on the way. Join early access to be first to watch it. |
+
+**Age**
+
+The site privacy policy, last updated 2026-12-06, says DramaLama is for people aged 16 and over, and that joining confirms the person is 16 or older. It also says the project is not yet a registered company. The app age gate uses the same age: 16 or older (sections 5 and 11). The site policy covers dramalama.tv and the waitlist.
+
+**What the page does not describe**
+
+Coins, coin packs, a paywall, a daily check-in, missions, and a companion that is free are in the prototype. The page does not describe them. Ads are also absent from the page. They are decided anyway: they play for a viewer without VIP (section 6.3). What happens to coins after the free start is the 2026-12-07 list in section 6.3.
+
 ## 7. Key flows
 
 1. **First open:** a guest account is created silently. The age gate runs first. A new account then sees the welcome popup and receives 50 coins (section 6.3). That gift is not waiting on an attribution decision, and it is not limited to organic installs.
@@ -345,7 +486,7 @@ flowchart TD
     attr -->|no| feed[For You]
 ```
 
-2. **Paywall:** free episodes end → paywall sheet → 10 coins or VIP → playback continues. The rewarded ad adds bonus coins, up to a daily cap, and does not unlock the episode (section 6.3).
+2. **Paywall (prototype):** the free start ends → paywall sheet → 10 coins or VIP → playback continues. The rewarded ad adds bonus coins, up to a daily cap, and does not unlock the episode (section 6.3). Ads in the product are for a viewer without VIP. Exclusive scenes need VIP. The coin price on a normal episode after the start is still the prototype.
 3. **Return visit:** open the app → the companion is on Home, Library, and Profile → Continue watching resumes at the saved second. Push reminders are specified in section 6.6 and are not sent yet. Check-in is a manual button on Profile.
 4. **Upgrade account (MVP):** prompt after first purchase or on a second device → sign in with Apple, Google, or email → everything syncs. Store sign-in is not connected yet. With an API, linking an account is the path that keeps the guest wallet.
 5. **Publish (MVP):** content editor uploads a series, records asset provenance, transcoding runs, the release is scheduled, and the series goes live.
@@ -353,6 +494,7 @@ flowchart TD
 7. **Daily loop:** Profile → the card titled "Earn coins" → check in, or claim a mission. The grant is bonus coins (section 6.3).
 8. **Comment:** comment button in For You or the player → sheet over the playing video → post. The toast says the comment was posted. The first post on a series can add 5 coins with no toast (section 6.3).
 10. **Skin shop (not shipped):** Looks says cosmetics are not in this version (section 6.12). The chat is never paywalled.
+11. **Waitlist promises (not in the app):** join dramalama.tv → Founding Fan #001 and a place in line → share the invite link. Three friends is a free week of VIP at launch. Ten friends is a mystery reward. A vote on that page picks which series continues, or sends a story idea (section 6.14). None of this is an app screen yet.
 
 ## 8. User stories and use cases
 
@@ -510,6 +652,54 @@ As a moderator, I want to handle reported comments, so that the community stays 
 - I can hide or delete comments, and mute or ban users.
 - Reports are handled within 24 hours.
 
+**Public promises from dramalama.tv (section 6.14)**
+
+These stories are not in the app. They are not in the M0–M2 estimates (section 13). Where a story disagrees with an earlier decision, it stays Open.
+
+**US-22 · Vote for the next season (Post-MVP, Open against section 2)**
+As a viewer, I want my vote to decide which story gets season 2, so that the community films what happens next.
+- I can vote for The $10,000 Bet, Stolen by the Outlaw Elf, Better Than Him, or a different idea.
+- The most-voted stories get the next season.
+- The current round is open. Series 4 stays coming soon until that vote decides it.
+- The waitlist form on dramalama.tv already collects this vote. The app does not.
+- Drop-off data still decides continuation until this Open item is decided (section 2).
+
+**US-23 · Pitch a story idea (Post-MVP)**
+As a viewer with a different idea, I want to submit it with my vote, so that the team can use it.
+- The pitch is optional, on the same form as the vote.
+- Submitting it accepts that DramaLama may use the idea.
+- The pitch is not an upload into the app, and it does not create a series by itself (section 3).
+
+**US-24 · Talk with other fans (Post-MVP)**
+As a viewer, I want to talk about a show with other fans, so that I am not only leaving a comment on my own device.
+- The public line is "Ship it. Spill it. Scream about it with other fans."
+- The on-device comment sheet (section 6.11) is not this community.
+- Whether server comments are enough is Open (section 6.14).
+
+**US-25 · Earn collectibles (Post-MVP)**
+As a viewer, I want a collectible for the moments I watch, vote, and share, so that the shows leave me something after the episode ends.
+- One collectible for every plot twist, from every series.
+- #001 Founding Fan is only for people who join the waitlist before launch. After launch it is gone.
+- #002 Series Heroine is earned by watching.
+- #003 The Big Twist is earned by voting.
+- #004 Inner Circle is earned by inviting friends.
+- The site marks this VIP and coming soon. There is no inventory in the app. These are not coins and not the looks in section 6.12.
+
+**US-26 · Move up by bringing friends (Post-MVP)**
+As someone on the waitlist, I want each friend who joins to move me up, so that I get in sooner and earn the published rewards.
+- After I join, I get an invite link. Share targets on the site are text message, Facebook, WhatsApp, and X.
+- Joining grants Founding Fan #001 and early access. The site marks that step instant.
+- 3 friends grant a free week of VIP when the app launches.
+- 10 friends grant a mystery reward. The site says that reward is revealed soon.
+- The app has no invite link and no place to grant the free week. Moving up is an order on the waitlist, not a leaderboard (section 6.12).
+
+**US-27 · Start a series free**
+As a viewer who came from dramalama.tv, I want to start any series free, so that the app matches the card.
+- The card says "Hooked in 60 seconds. Start any series free."
+- The free start is the opening of a series. It is not a promise that every later episode is free (section 6.3).
+- Ads play when I have no VIP. Exclusive scenes play only when I do.
+- The app still charges 10 coins after episode 1. That charge is the prototype. Whether it stays is for אחראית גיימיפיקציה on 2026-12-07.
+
 ### 8.2 Use cases (critical flows)
 
 **UC-1 · First open from an ad (MVP)**
@@ -638,6 +828,8 @@ Post-MVP metrics (kept, not launch targets):
 | Companion sessions per daily active user | ≥ 0.3 |
 | Viewers who message the companion and return to the same chat within 7 days | ≥ 25% |
 
+Vote participation, collectibles earned, and referral rewards have no target until section 6.14 is scheduled.
+
 The targets are initial guesses, to be revisited after the first 4 weeks of data.
 
 ## 10. Analytics events
@@ -646,7 +838,7 @@ The targets are initial guesses, to be revisited after the first 4 weeks of data
 
 `episode_drop` is the drop-off data the production loop uses to decide which series continue (section 2).
 
-**Post-MVP:** `quiz_complete`, `preferences_update`, `comment_post`, `comment_like`, `comment_report`, `points_earn` (with source), `points_spend`, `mission_complete`, `checkin`, `companion_open`, `companion_message`, `support_escalation`.
+**Post-MVP:** `quiz_complete`, `preferences_update`, `comment_post`, `comment_like`, `comment_report`, `points_earn` (with source), `points_spend`, `mission_complete`, `checkin`, `companion_open`, `companion_message`, `support_escalation`, `season_vote` (with the series or "other"), `story_pitch`, `collectible_earned` (with the collectible id and the source: waitlist, watch, vote, or invite), `referral_joined` (with the inviter), `referral_reward` (with the reward: free VIP week, or the mystery reward once it is named). The vote, collectible, and referral events belong to section 6.14. The waitlist form on dramalama.tv is not one of these events until that vote or referral is stored with an account.
 
 Attribution events are defined together with the UA owner, who decides which in-app events must be sent (section 6.4). Tal owns accuracy: no duplicate purchases, the revenue definition (net or gross of store fees, still to be agreed), and refunds reversed. Product analytics for the MVP events above go to PostHog.
 
@@ -657,7 +849,7 @@ Attribution events are defined together with the UA owner, who decides which in-
 - Performance: 60 fps scrolling in the feed, a capped number of active video players, and the first frame within 2 seconds at p75. Measure the cold-start and database latency of playback early; that request sits on this path (ARCHITECTURE.md).
 - Accessibility: Dynamic Type, screen reader labels on all controls, captions.
 - Localization-ready UI strings. The welcome popup is Hebrew. The rest of the UI is English and left-to-right, with RTL support kept for later.
-- Privacy: GDPR and CCPA consent, a consent screen (Google UMP) for GDPR regions, App Tracking Transparency on iOS before any ad tracking, and an age gate of 13+ (or 17+ depending on content ratings). Install attribution respects App Tracking Transparency.
+- Privacy: GDPR and CCPA consent, a consent screen (Google UMP) for GDPR regions, App Tracking Transparency on iOS before any ad tracking, and an age gate of 16+. Install attribution respects App Tracking Transparency.
 
 **Post-MVP:**
 
@@ -673,6 +865,7 @@ Attribution events are defined together with the UA owner, who decides which in-
 - Company registration is a prerequisite (with the other company setup in ARCHITECTURE.md, Dependencies and prerequisites). It is not an engineering task.
 - Terms of service, privacy policy, a subscription terms screen, and an auto-renew disclosure per App Store rules.
 - Content ratings per series, with a mature-content filter.
+- The dramalama.tv privacy policy, last updated 2026-12-06, covers the site and the waitlist. It says the project is not yet a registered company, the audience is 16 and over, a story idea submitted with a vote may be used, and the waitlist reserves the Founding Fan badge and referral rewards. The list is stored in Brevo. The page is hosted on Carrd. The app uses the same age: 16 or older (sections 6.14 and 11).
 
 **Post-MVP** (the earlier licensing requirements, kept if a distribution partner needs them):
 
@@ -704,6 +897,7 @@ Consent, the age gate, and rewarded ads are in M1, so the paywall can offer an a
 - Server-side search.
 - Licensing, territories, and license windows.
 - Admin marketing push campaigns.
+- The promises on dramalama.tv (section 6.14): an in-app season vote, a shared fan community beyond the on-device comment sheet, collectibles, waitlist referral rewards, and a catalog flag for exclusive scenes. The free start is decided (section 6.3). The month estimates were not rebuilt around any of this. The vote form on the site is already live. It is not an app screen. The coin gate on a later episode stays in the build until אחראית גיימיפיקציה says whether it stays.
 
 Prerequisites that are not engineering tasks (company registration, bank account, developer accounts, paid-apps agreements, domain and website) are listed in ARCHITECTURE.md, Dependencies and prerequisites. Ad networks usually approve only live apps, so ad revenue can only be measured after a real ad network replaces the 25-second placeholder. There is no ad-ops owner yet.
 
@@ -715,14 +909,14 @@ The welcome gift is in the app for every new account. It is not waiting on an or
 | --- | --- |
 | Series | A short drama made of 20–100 vertical episodes. |
 | Episode | A single 1–3 minute part of a series. |
-| Free episodes | The first episodes of a series that anyone can watch without paying. |
-| Locked episode | An episode that requires 10 coins or VIP to watch. A rewarded ad fills bonus coins. It does not unlock the episode by itself. |
+| Free episodes | The free start of a series (section 6.3, decided 2026-12-06). The card says "Start any series free." In the prototype the first N episodes are free, set per series. The current catalog uses 1. The database default, if a series does not set it, is 5. This is not a free series. |
+| Locked episode | An episode the prototype will not play until it is unlocked with 10 coins or VIP. A rewarded ad fills bonus coins. It does not unlock the episode by itself. Whether a normal episode after the free start stays locked is open for 2026-12-07. An exclusive scene stays behind VIP even if that coin lock goes. |
 | Unlock | Granting a viewer permanent access to a locked episode. |
 | Paywall | The bottom sheet that offers ways to unlock a locked episode. |
 | Paid coins | Coins from a pack. An unlock spends these first. Packs are not charged yet. |
 | Bonus coins | Earned coins. They pay the same 10-coin price after paid coins are short. They expire. Sources: welcome (50, once), first comment on a series (5, up to 10 series), check-in, missions, finishing an episode, and a capped rewarded ad. Current values in `lib/rewards.ts`, which אחראית גיימיפיקציה edits: check-in 10, plus 50 on every 7th streak day, missions 15 / 15 / 20, finish an episode 8, ad 10, daily ad cap 5, expiry 30 days. |
 | Points | Retired as a viewer balance on 2026-12-04. Check-in, missions, finishing an episode, and rewarded ads grant bonus coins. |
-| VIP | A weekly, monthly, or yearly subscription that unlocks all episodes while it is active. The live charge is not connected. |
+| VIP | A weekly, monthly, or yearly subscription. Decided (2026-12-06): a viewer with VIP does not get the ads, and exclusive scenes play only for her. The live charge is not connected. The prototype also unlocks every episode while VIP is active. Collectibles are marked VIP on dramalama.tv. What else the subscription includes is for אחראית גיימיפיקציה on 2026-12-07 (section 6.3). |
 | Rewarded ad | A 25-second countdown the viewer cannot skip. It grants bonus coins, up to a daily cap, and does not unlock the episode. Current values: 10 coins, 5 ads per local day (`lib/rewards.ts`). A real ad network is not integrated. There is no ad-ops owner. |
 | Welcome coins | 50 bonus coins, once, when an account is created, with the popup `היי, ברוך הבא! זכית ב-50 מטבעות`. Existing accounts are not gifted again. Not limited to organic installs. |
 | Auto-advance | Playing the next episode automatically when the current one ends. |
@@ -739,7 +933,7 @@ The welcome gift is in the app for every new account. It is not waiting on an or
 | Companion | A primary pillar. One friend in the app. She shapes the figure and talks to it. Suggesting a series is something the friend can do, not the product. The chat is never sold (section 6.13). |
 | Create-A-Lama | The character creator for that companion: name, body, face, skin, hair, and outfit. Part of section 6.13, not a shop. Saved on the device only. |
 | Skin | A cosmetic for that companion. The Looks screen says they are not in this version. The API has point prices. No screen sells one. The chat does not require one. |
-| Gamification owner | אחראית גיימיפיקציה. Still the owner of a future cosmetic shop, of real-money looks, and of the open coin amounts in section 6.3 (check-in, missions, finishing an episode, rewarded ad, daily ad cap, bonus expiry length). No name is set. |
+| Gamification owner | אחראית גיימיפיקציה. She owns what is still open after the 2026-12-06 decisions: whether a normal episode after the free start still costs coins, which scenes are exclusive, collectible grant rules, and the unnamed referral reward (section 6.3, meeting 2026-12-07). Ads for non-subscribers and exclusive scenes for subscribers are already decided. She also still owns a future cosmetic shop, real-money looks, and the prototype coin amounts in `lib/rewards.ts`. No name is set. |
 | Customer ID | A short, unique ID shown in Profile, used to identify the viewer in support. |
 | Tier 1 support | Not built. The local companion fallback can say a person will look. No case is filed. |
 | Escalation | Not built. There is no handoff from the companion to a human agent. |
@@ -755,3 +949,10 @@ The welcome gift is in the app for every new account. It is not waiting on an or
 | DRM | Technology that protects video content from being copied. Used only if a future distribution partner requires it. |
 | Admin | The web tool the content team uses to upload and publish series. |
 | MVP | Minimum viable product: the first version that goes to market. |
+| Founding Fan | Collectible #001. Only for people who join the dramalama.tv waitlist before the app launches. The site says it is gone after launch (section 6.14). |
+| Series Heroine | Collectible #002. Earned by watching. Locked on the site. Not in the app. |
+| The Big Twist | Collectible #003. Earned by voting. Locked on the site. Not in the app. |
+| Inner Circle | Collectible #004. Earned by inviting friends. Locked on the site. Not in the app. |
+| Season vote | A viewer's choice of which story gets the next season. Live as a form on dramalama.tv. Not in the app. Open against the drop-off loop (sections 2 and 6.14). |
+| Referral reward | What the waitlist promises for invites. 3 friends: a free week of VIP at launch. 10 friends: a mystery reward, not yet named. Each signup through an invite link moves the inviter up the list. Not in the app. |
+| Exclusive scenes | Scenes that play only with VIP (section 6.3, decided 2026-12-06). Named on the dramalama.tv feature-image alt text. None are marked in the catalog yet. Which scenes they are is for אחראית גיימיפיקציה. |

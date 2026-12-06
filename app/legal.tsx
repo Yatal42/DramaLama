@@ -17,7 +17,7 @@ If a purchase does not unlock an episode, copy your customer ID from Profile and
   },
   terms: {
     title: 'Terms of service',
-    body: `DramaLama lets you stream short drama we produce. You need to be 13 or older.
+    body: `DramaLama lets you stream short drama we produce. You need to be 16 or older.
 
 Coins have no cash value. Unlocks stay on your account. VIP renews until you cancel it in the App Store or Google Play.
 
@@ -31,7 +31,11 @@ The catalog can change as series are added or retired.`,
 
 You can turn off personalized recommendations in Settings, reset your taste profile, and delete the account from inside the app.
 
-Install attribution and ads, when they are switched on, wait for your tracking choice on iPhone. This demo stores data on the device only.`,
+Install attribution and ads, when they are switched on, wait for your tracking choice on iPhone. This demo stores data on the device only.
+
+Children (COPPA)
+
+DramaLama is for people aged 16 and over, and our site is not directed at children. By signing up and accepting this policy, you confirm that you're 16 or older. We don't knowingly collect information from children under 13, or from anyone under 16. If we learn that someone under 16 joined the waitlist, we delete their information. If you're a parent and think your child signed up, email support@dramalama.tv and we'll remove them.`,
   },
   subscription: {
     title: 'Subscription terms',

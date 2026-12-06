@@ -74,10 +74,11 @@ const inputs: SeriesInput[] = [
   {
     id: 'ten-thousand-dollar-bet',
     title: 'The Ten Thousand Dollar Bet',
-    tagline: 'The ten-thousand dollar bet.',
-    synopsis: 'Content-team preview. Nine episodes, from the bet through the computer lab.',
-    genre: 'Drama',
-    tags: ['Bet'],
+    tagline: 'A fallen heiress steals her family\'s codes back, and the heir who ruined them catches her.',
+    synopsis:
+      'A fallen heiress hiding under a fake name steals back her family\'s codes, and gets caught by the heir of the dynasty that ruined her.',
+    genre: 'Romance',
+    tags: ['Enemies to Lovers', 'Hidden Identity', 'Revenge'],
     badge: 'Exclusive',
     views: 0,
     likes: 0,
@@ -112,10 +113,11 @@ const inputs: SeriesInput[] = [
   {
     id: 'stolen-by-the-outlaw-elf',
     title: 'Stolen by the Outlaw Elf',
-    tagline: 'The citadel heist.',
-    synopsis: 'Content-team preview. Six episodes, from the citadel heist through the midnight squall.',
+    tagline: 'An elf princess hires the outlaw sent to deliver her, and runs for the Wilds.',
+    synopsis:
+      'To escape a poisoned blood-bond wedding, an elf princess pays the outlaw hired to deliver her to smuggle her through the Wilds instead.',
     genre: 'Fantasy',
-    tags: ['Elf', 'Fantasy'],
+    tags: ['Runaway Princess', 'Forced Proximity', 'Slow Burn'],
     badge: 'Hot',
     views: 0,
     likes: 0,
@@ -144,10 +146,11 @@ const inputs: SeriesInput[] = [
   {
     id: 'better-than-him',
     title: 'Better Than Him',
-    tagline: 'Sweet Nothing.',
-    synopsis: 'Content-team preview. One episode: Sweet Nothing.',
-    genre: 'Drama',
-    tags: ['Preview'],
+    tagline: 'She keeps cleaning up his messes, until the top of the class quietly steps in.',
+    synopsis:
+      'A Paris culinary student keeps cleaning up her boyfriend\'s messes, until the composed top of the class quietly steps in.',
+    genre: 'Romance',
+    tags: ['Love Triangle', 'Slow Burn', 'Campus Romance'],
     badge: 'New',
     views: 0,
     likes: 0,

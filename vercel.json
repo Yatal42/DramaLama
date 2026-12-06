@@ -3,7 +3,6 @@
   "buildCommand": "npm run build:web",
   "outputDirectory": "site",
   "rewrites": [
-    { "source": "/preview", "destination": "/preview/index.html" },
-    { "source": "/preview/:path*", "destination": "/preview/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

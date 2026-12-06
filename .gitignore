@@ -51,5 +51,5 @@ __pycache__/
 /face-*.png
 .tmp-check/
 .vercel
-site/preview
+site/
 .env*

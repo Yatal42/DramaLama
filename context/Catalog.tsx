@@ -10,13 +10,14 @@ type CatalogValue = ReturnType<typeof buildCatalog> & { source: 'local' | 'api' 
 const CatalogContext = createContext<CatalogValue | null>(null);
 
 function toSeries(row: HomeSeries): Series {
+  const local = bundledSeries.find((item) => item.id === row.id);
   return {
     id: row.id,
     title: row.title,
-    tagline: row.tagline,
-    synopsis: row.synopsis,
-    genre: row.genre,
-    tags: row.tags,
+    tagline: local?.tagline ?? row.tagline,
+    synopsis: local?.synopsis ?? row.synopsis,
+    genre: local?.genre ?? row.genre,
+    tags: local?.tags ?? row.tags,
     badge: row.badge,
     poster: row.poster,
     views: row.views,

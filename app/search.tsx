@@ -20,7 +20,7 @@ import { useCatalog } from '@/context/Catalog';
 import { useWallet } from '@/context/Wallet';
 import { type Series } from '@/data/catalog';
 import { openSeries } from '@/lib/nav';
-import { formatCount, resultCount } from '@/lib/time';
+import { resultCount } from '@/lib/time';
 import { useRecentSearches } from '@/lib/useRecentSearches';
 
 export default function SearchScreen() {
@@ -267,7 +267,7 @@ function ResultRow({ show, onPress }: { show: Series; onPress: () => void }) {
           {show.title}
         </Text>
         <Text style={styles.resultMeta}>
-          {show.genre} · {show.episodes.length} episodes · {formatCount(show.views)} views
+          {show.genre} · {show.episodes.length} episodes
         </Text>
         <Text style={styles.resultTagline} numberOfLines={2}>
           {show.tagline}

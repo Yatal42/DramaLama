@@ -3,7 +3,7 @@ import { next } from '@vercel/functions';
 
 export const config = {
   runtime: 'nodejs',
-  matcher: ['/preview', '/preview/:path*'],
+  matcher: ['/', '/:path*'],
 };
 
 function sameSecret(given, expected) {
